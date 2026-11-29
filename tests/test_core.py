@@ -139,7 +139,7 @@ class ExtractorTests(unittest.TestCase):
             write_files({"A.java": "class A {}"}, root)
             with self.assertRaises(FileExistsError):
                 write_files({"A.java": "changed"}, root)
-            self.assertEqual((root / "A.java").read_text(), "class A {}")
+            self.assertEqual((root / "A.java").read_text(encoding="utf-8"), "class A {}")
             write_files({"A.java": "class A { /* 中文 */ }\n"}, root, overwrite=True)
             self.assertIn("中文", (root / "A.java").read_text(encoding="utf-8"))
 
@@ -185,7 +185,7 @@ class RunnerUnitTests(unittest.TestCase):
     def test_config_defaults_and_invalid_options(self):
         runner = JavaRunner.from_config(PROJECT / "usb_dist/config.json")
         self.assertEqual(runner.run_timeout, 5)
-        config = json.loads((PROJECT / "usb_dist/config.json").read_text())
+        config = json.loads((PROJECT / "usb_dist/config.json").read_text(encoding="utf-8"))
         self.assertEqual(config["max_retries"], 4)
         for options in ({"run_timeout_seconds": 0}, {"compile_timeout_seconds": float("nan")},
                         {"max_heap_mb": -1}, {"auto_run_main": "yes"}, {"release": True}):
@@ -255,6 +255,17 @@ class JavaIntegrationTests(unittest.TestCase):
         result = self.runner.compile_and_test(self.root)
         self.assertTrue(result.ok, result.diagnostics)
         self.assertEqual(result.runs["Lion"].stdout.strip(), "OOP OK")
+
+    def test_unicode_source_names_in_quoted_argument_file(self):
+        # Source names travel through the UTF-8 argfile, not the Windows
+        # launcher's ANSI command line. The entry point stays portable ASCII.
+        folder = self.root / "题目 #1's files"
+        folder.mkdir()
+        write_files({"账户.java": "public class 账户 { static int balance = 7; }",
+                     "Client.java": 'public class Client { public static void main(String[] args) { assert 账户.balance == 7; System.out.println("OK"); } }'}, folder)
+        result = self.runner.compile_and_test(self.root, main_class="Client")
+        self.assertTrue(result.ok, result.diagnostics)
+        self.assertEqual(result.runs["Client"].stdout.strip(), "OK")
 
     def test_package_stdin_and_multiple_mains(self):
         output = '''```java

@@ -289,12 +289,24 @@ class JavaRunner:
             result = CommandResult((self.javac_path,), None, error=str(exc))
             return ValidationResult(result, diagnostics=str(exc), tests_skipped=True, skip_reason="编译器不可用")
         with tempfile.TemporaryDirectory(prefix=".java-build-", dir=root) as build_dir:
+            # Older Windows JDK launchers lose characters outside the active
+            # code page in command-line arguments. Keep paths on the command
+            # line relative and let javac read source names as UTF-8 instead.
+            build_relative = Path(build_dir).relative_to(root).as_posix()
+            source_list = Path(build_dir) / "sources.txt"
+            quoted_sources = []
+            for path in paths:
+                name = "./" + path.relative_to(root).as_posix()
+                for old, new in (("\\", "\\\\"), ('"', '\\"'), ("\n", "\\n"), ("\r", "\\r"), ("\t", "\\t"), ("\f", "\\f")):
+                    name = name.replace(old, new)
+                quoted_sources.append('"' + name + '"')
+            source_list.write_text("\n".join(quoted_sources) + "\n", encoding="utf-8")
             command = [javac, "-J-Dfile.encoding=UTF-8", "-J-Duser.language=en", "-J-Duser.country=US",
                        "-encoding", "UTF-8", "-proc:none", "-implicit:none",
-                       "-classpath", build_dir, "-sourcepath", build_dir, "-d", build_dir]
+                       "-classpath", build_relative, "-sourcepath", build_relative, "-d", build_relative]
             if self.release is not None:
                 command += ["--release", str(self.release)]
-            command += [str(path) for path in paths]
+            command.append("@" + source_list.relative_to(root).as_posix())
             compilation = run_command(command, cwd=root, timeout=self.compile_timeout,
                                       max_output_chars=self.max_output_chars)
             result = ValidationResult(compilation)
@@ -320,7 +332,7 @@ class JavaRunner:
             for name in mains:
                 command = [java, "-ea", "-Xmx{}m".format(self.max_heap_mb),
                            "-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8",
-                           "-Duser.language=en", "-Duser.country=US", "-cp", build_dir, name]
+                           "-Duser.language=en", "-Duser.country=US", "-cp", build_relative, name]
                 execution = run_command(command, cwd=root, timeout=self.run_timeout,
                                         max_output_chars=self.max_output_chars, stdin=stdin)
                 result.runs[name] = execution

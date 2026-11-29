@@ -218,7 +218,7 @@ class AgentTests(unittest.TestCase):
         runner = ScriptedRunner(validations)
         agent = OfflineJavaAgent(engine, runner, self.root, **options)
         result = agent.run(task)
-        self.assertEqual(json.loads((result.task_dir / "result.json").read_text())["status"], result.status)
+        self.assertEqual(json.loads((result.task_dir / "result.json").read_text(encoding="utf-8"))["status"], result.status)
         return result, engine, runner
 
     def test_generate_compiled_only_and_audit_files(self):
@@ -226,7 +226,7 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(result.status, "compiled_only")
         self.assertEqual(result.generation_count, 1)
         self.assertEqual(result.repairs_used, 0)
-        self.assertIn("public class A", (result.output_dir / "A.java").read_text())
+        self.assertIn("public class A", (result.output_dir / "A.java").read_text(encoding="utf-8"))
         self.assertTrue((result.task_dir / "attempts/00/messages.json").exists())
         self.assertTrue((result.task_dir / "attempts/00/response.txt").exists())
 
@@ -237,8 +237,8 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(result.repairs_used, 1)
         self.assertIn("cannot find symbol missing", engine.calls[1][1]["content"])
         self.assertIn("补全", engine.calls[1][1]["content"])
-        self.assertEqual((result.task_dir / "input/sources/A.java").read_text(), task.sources["A.java"])
-        self.assertEqual((result.output_dir / "Client.java").read_text(), task.tests["Client.java"])
+        self.assertEqual((result.task_dir / "input/sources/A.java").read_text(encoding="utf-8"), task.sources["A.java"])
+        self.assertEqual((result.output_dir / "Client.java").read_text(encoding="utf-8"), task.tests["Client.java"])
         self.assertTrue(all(files["Client.java"] == task.tests["Client.java"] for files, _ in runner.calls))
 
     def test_repair_mode_compiles_original_before_generation(self):
@@ -368,7 +368,7 @@ class PromptAndCliTests(unittest.TestCase):
             source = "package school; public class A {}"
             path.write_text(source)
             self.assertEqual(read_sources(["A.java"], Path(folder)), {"school/A.java": source})
-            self.assertEqual(path.read_text(), source)
+            self.assertEqual(path.read_text(encoding="utf-8"), source)
 
     def test_cli_generate_with_injected_engine_and_runner(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -391,7 +391,7 @@ class PromptAndCliTests(unittest.TestCase):
             code = cli.main([])
         self.assertEqual(code, 0)
         self.assertTrue(engine.closed)
-        self.assertEqual(selected, ["models/fake.gguf"])
+        self.assertEqual([Path(value).as_posix() for value in selected], ["models/fake.gguf"])
 
     def test_isolated_help_and_model_listing_need_no_dependencies(self):
         for option in ("--help", "--list-models"):

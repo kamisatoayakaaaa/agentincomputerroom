@@ -332,6 +332,11 @@ def _interactive(engine, agent, stream):
 
 
 def main(argv=None) -> int:
+    # Configure before argparse: --help also prints Chinese, including when
+    # stdout is redirected to a pipe on an English Windows installation.
+    for output in (sys.stdout, sys.stderr):
+        if hasattr(output, "reconfigure"):
+            output.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description="本地 Qwen2.5-Coder GGUF 离线 Java Agent")
     parser.add_argument("--config", type=Path, default=BASE_DIR / "config.json")
     parser.add_argument("--mode", choices=list(MODES) + ["1", "2", "3"])
@@ -352,9 +357,6 @@ def main(argv=None) -> int:
     parser.add_argument("--no-run", action="store_true", help="只编译，不运行 Java")
     parser.add_argument("--quiet", action="store_true", help="隐藏流式代码，保留状态和结果")
     args = parser.parse_args(argv)
-    for output in (sys.stdout, sys.stderr):
-        if hasattr(output, "reconfigure"):
-            output.reconfigure(errors="replace")
     engine = None
     try:
         config_path = args.config.resolve()

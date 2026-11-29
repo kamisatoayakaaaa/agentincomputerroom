@@ -75,7 +75,7 @@ class StoreFixture(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         shutil.copy2(PROJECT / "usb_dist/config.json", self.root / "config.json")
-        config = json.loads((self.root / "config.json").read_text())
+        config = json.loads((self.root / "config.json").read_text(encoding="utf-8"))
         (self.root / "models").mkdir()
         for key in ("model_path", "fallback_model_path"):
             (self.root / config[key]).write_bytes(b"GGUF-test-fixture")
@@ -103,7 +103,7 @@ class ChatStoreTests(StoreFixture):
         self.assertEqual(self.store.detail(job["id"], 1)["events"][0]["kind"], "token")
         next_job = self.store.submit({"message":"增加一个方法", "conversation_id":job["conversation_id"]})
         self.finish()
-        request = json.loads((self.store.root / next_job["id"] / "request.json").read_text())
+        request = json.loads((self.store.root / next_job["id"] / "request.json").read_text(encoding="utf-8"))
         self.assertIn("Answer.java", request["task"]["sources"])
         self.assertEqual(len(self.store.conversations()), 1)
 
@@ -148,7 +148,7 @@ class ChatStoreTests(StoreFixture):
     def test_edited_example_does_not_silently_attach_tests(self):
         job = self.store.submit({"message":"做一个不同的练习", "example":"fill"})
         self.finish()
-        request = json.loads((self.store.root/job["id"]/"request.json").read_text())
+        request = json.loads((self.store.root/job["id"]/"request.json").read_text(encoding="utf-8"))
         self.assertEqual(request["task"]["tests"], {})
 
 
