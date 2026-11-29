@@ -4,7 +4,7 @@
 
 默认交付一个简洁的浏览器 GUI：不需要管理文件夹，点击回复里的“复制代码”即可使用。支持继续发消息修改上一轮程序。
 
-[English](README.en.md) · [部署与验收](usb_dist/DEPLOYMENT.md) · [开发说明](docs/DEVELOPMENT.md) · [打包发布](docs/RELEASING.md)
+[English](README.en.md) · [Docker 自动准备](usb_dist/DOCKER.md) · [部署与验收](usb_dist/DEPLOYMENT.md) · [开发说明](docs/DEVELOPMENT.md) · [打包发布](docs/RELEASING.md)
 
 ![Java 聊天界面](docs/images/chat-home.jpg)
 
@@ -19,7 +19,17 @@
 
 初次生成之后最多进行 4 次修复。存在 main 入口时可执行 Java，并启用断言；没有入口时明确显示“仅编译通过”。编译通过不等于题目逻辑一定正确。
 
-## Windows 快速开始
+## Docker 快速开始
+
+从 [Releases](https://github.com/kamisatoayakaaaa/agentincomputerroom/releases) 下载当前版本的 `docker-starter.zip`，解压后双击 **run_docker.bat**（宿主需已有 Python 3.9+）。
+脚本先检测本机 Docker 引擎；Windows x64 缺少 Docker Desktop 时，在 WSL/虚拟化条件满足的情况下下载并校验官方安装器，按用户安装。
+随后自动下载并导入 Agent 镜像、准备 1.5B 模型，打开同一个聊天界面。
+
+镜像内包含 Python 3.11、JDK 17 和 Linux CPU 依赖。首次准备需要联网；可提前下载材料，使用 `--offline` 在机房导入。
+首次启用 WSL 或受组织策略限制时仍需要管理员处理；脚本不自动提权、重启或接受 Docker 协议。
+容器仅向本机发布网页端口，推理读取本地模型，不调用在线 API。完整选项见 [Docker 部署说明](usb_dist/DOCKER.md)。
+
+## Windows 直接运行
 
 从 Releases 下载 Windows x64 / Python 3.11 运行包，解压到可写目录。运行包不含模型，需要先在有网的准备机执行一次：
 
@@ -69,7 +79,8 @@ macOS/Linux 交叉准备 Windows 解释器时，第一条加 `--prepare-only`。
 | C++ 运行库 | 适用的 x64 MSVCP140 / VCOMP140 等 DLL，详见部署说明 |
 | 浏览器 | 预装的现代浏览器 |
 
-运行包不携带 JDK、Ollama、llama-server、Node 或安装器。唯一允许随包携带的 EXE 是用户明确选择的便携 Python；libs 中不含额外 EXE。
+直接运行包不携带 JDK、Ollama、llama-server、Node 或安装器。随包携带的 EXE 仅为便携 Python；libs 中不含额外 EXE。
+Docker 是另外的可选运行路径，官方安装器下载到用户缓存，JDK 和 Linux 依赖放在镜像中。
 
 ## 模型和依赖
 
@@ -84,7 +95,7 @@ GUI 后端使用 Python 标准库，前端为本地 HTML / CSS / JavaScript，�
 
 ```console
 python -m unittest discover -s tests -v
-python package_release.py --windows --full
+python package_release.py --windows --full --docker-starter
 ```
 
 测试不需要 GGUF 或 llama_cpp：使用模拟模型、临时 HTTP 服务及真实 JDK，覆盖三种模式、修复上限、聊天续写、停止任务、完整性校验和打包边界。

@@ -14,8 +14,8 @@ sys.path.insert(0, str(ROOT / "usb_dist"))
 from verify_bundle import scan_executables, verify_libs, verify_models, verify_runtime
 
 SOURCE_FILES = ("AGENTS.md", "README.md", "README.en.md", "THIRD_PARTY_NOTICES.md", ".gitignore", ".gitattributes",
-                "build_libs.py", "bootstrap_python.py", "download_models.py", "package_release.py")
-SOURCE_DIRS = ("tests", "test_cases", "docs", ".github", "usb_dist/src", "usb_dist/web", "usb_dist/acceptance_cases")
+                "build_libs.py", "bootstrap_python.py", "download_models.py", "package_release.py", "Dockerfile", ".dockerignore")
+SOURCE_DIRS = ("tests", "test_cases", "docs", ".github", "docker", "usb_dist/src", "usb_dist/web", "usb_dist/acceptance_cases")
 EXCLUDED_PARTS = {".git", "__pycache__", ".build", ".pytest_cache", "workspace", "acceptance-reports"}
 
 
@@ -69,6 +69,15 @@ def sha256(path):
     return digest.hexdigest()
 
 
+def docker_starter_files(root=ROOT):
+    root = Path(root)
+    files = {name:root / "usb_dist" / name for name in
+             ("docker_bootstrap.py", "run_docker.bat", "config.json", "VERSION")}
+    files["download_models.py"] = root / "download_models.py"
+    files["README.md"] = root / "usb_dist/DOCKER.md"
+    return files
+
+
 def make_zip(destination, files, prefix):
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(".zip.part")
@@ -95,11 +104,15 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, default=ROOT / "dist")
     parser.add_argument("--windows", action="store_true", help="额外生成无模型 Windows 包，可作为 GitHub Release 附件")
     parser.add_argument("--full", action="store_true", help="额外生成包含两款模型的本地 U 盘包（大于 GitHub 单附件限制）")
+    parser.add_argument("--docker-starter", action="store_true", help="额外生成轻量 Docker 自动准备入口包（宿主已有 Python 3.9+）")
     args = parser.parse_args(argv)
     version = (ROOT / "usb_dist/VERSION").read_text().strip()
     prefix = "agentincomputerroom-" + version
     try:
         results = [make_zip(args.output / (prefix + "-source.zip"), source_files(), prefix)]
+        if args.docker_starter:
+            name = prefix + "-docker-starter"
+            results.append(make_zip(args.output / (name + ".zip"), docker_starter_files(), name))
         if args.windows or args.full:
             bundle = ROOT / "usb_dist"
             checks = {"libs": verify_libs(bundle / "libs"), "runtime": verify_runtime(bundle), "exe": scan_executables(bundle)}

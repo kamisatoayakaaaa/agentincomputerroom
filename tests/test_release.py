@@ -8,7 +8,7 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
-from package_release import make_zip, runtime_files, source_files
+from package_release import docker_starter_files, make_zip, runtime_files, source_files
 
 
 class ReleaseTests(unittest.TestCase):
@@ -59,6 +59,15 @@ class ReleaseTests(unittest.TestCase):
         self.write("usb_dist/web/tool.exe")
         with self.assertRaises(ValueError):
             source_files(self.root)
+
+    def test_docker_starter_contains_only_bootstrap_and_docs(self):
+        files = docker_starter_files(PROJECT)
+        self.assertEqual(set(files), {"docker_bootstrap.py","run_docker.bat","config.json","VERSION","download_models.py","README.md"})
+        archive = self.root / "starter.zip"
+        make_zip(archive, files, "starter")
+        with zipfile.ZipFile(archive) as opened:
+            self.assertIn("starter/docker_bootstrap.py", opened.namelist())
+            self.assertFalse(any(name.endswith((".exe",".gguf",".pyd")) for name in opened.namelist()))
 
 
 if __name__ == "__main__":

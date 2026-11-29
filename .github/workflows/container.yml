@@ -1,0 +1,50 @@
+name: Container
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Upload the tested image to an existing VERSION release draft
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - docker/**
+      - usb_dist/**
+      - .github/workflows/container.yml
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Build Linux amd64 CPU image
+        run: docker build --platform linux/amd64 -t "agentincomputerroom:$(cat usb_dist/VERSION)" .
+      - name: Prepare verified model
+        run: python download_models.py --model fallback --output "$RUNNER_TEMP/agent-models"
+      - name: Real container and model acceptance
+        run: python docker/smoke_test.py --model-dir "$RUNNER_TEMP/agent-models"
+      - name: Export verified image
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+        run: python docker/export_image.py
+      - name: Attach image to existing release draft
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(cat usb_dist/VERSION)
+          gh release view "v$version" --repo "$GITHUB_REPOSITORY"
+          gh release upload "v$version" "dist/agentincomputerroom-$version-linux-amd64.tar.gz" dist/docker-image.json --repo "$GITHUB_REPOSITORY" --clobber

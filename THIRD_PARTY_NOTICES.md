@@ -9,6 +9,8 @@
 | NumPy / Jinja2 / MarkupSafe / diskcache / typing_extensions | 来源为 PyPI wheel；许可证与 dist-info 元数据随依赖保留 |
 | Qwen2.5-Coder-1.5B-Instruct-GGUF | [官方模型仓库](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF)，下载器保留 fallback.LICENSE.txt 与 MODEL_CARD.md |
 | Qwen2.5-Coder-3B-Instruct-GGUF | [官方模型仓库](https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct-GGUF)，下载器保留 primary.LICENSE.txt 与 MODEL_CARD.md |
+| Docker 模式的 Python / Debian / OpenJDK | 镜像基于 Docker Official Image `python:3.11-slim-bookworm`，系统软件许可记录保留于镜像 `/usr/share/doc`；Python 和 wheel 许可随各自发行文件保留 |
+| Docker Desktop（可选，独立安装） | [Docker 官方安装说明及协议入口](https://docs.docker.com/desktop/setup/install/windows-install/)，下载器不改变其许可证，默认由使用者在官方窗口接受协议 |
 
 两款模型的许可证不同，请阅读各自文件。GitHub 源码和无模型 Windows 发行包不包含 GGUF 权重，
 下载由使用者在联网准备阶段完成。完整 U 盘包仅在本地构建，保留模型许可证与校验清单。

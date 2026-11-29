@@ -16,7 +16,17 @@ get complete code in the conversation, and copy it directly. The default GUI run
 - Python standard-library HTTP server and local HTML/CSS/JS; no Node, CDN, cloud API or separate model server.
 - Windows x64 dependency packaging, integrity manifests, optional portable Python 3.11, and deployment checks.
 
-## Windows quick start
+## Docker quick start
+
+Download the current `docker-starter.zip` from Releases and run **run_docker.bat** with an existing Python 3.9+.
+It checks the local Docker engine, prepares a verified Linux amd64 image with Python/JDK/CPU dependencies,
+downloads the verified fallback model when needed, and opens the same chat GUI.
+On eligible Windows x64 machines it can download the pinned official Docker Desktop installer and install per user.
+WSL/virtualization prerequisites may require an administrator; the script does not elevate, reboot or silently accept Docker terms.
+Use `--check` for read-only detection and `--offline --image-archive ...` with previously prepared files for offline deployment.
+See the [Docker guide](usb_dist/DOCKER.md). The native Windows path below remains available.
+
+## Windows native quick start
 
 Download the Windows package from Releases, extract it to a writable folder, and obtain a model on an online preparation computer:
 
@@ -45,7 +55,7 @@ Copy all of `usb_dist` to the Windows machine. A preinstalled JDK and compatible
 
 ```console
 python -m unittest discover -s tests -v
-python package_release.py --windows --full
+python package_release.py --windows --full --docker-starter
 ```
 
 Unit tests do not require a GGUF model. Integration tests use a local JDK; GUI tests use a temporary loopback server and fake workers.

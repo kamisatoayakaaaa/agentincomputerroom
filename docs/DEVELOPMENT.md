@@ -38,6 +38,10 @@ python -m unittest discover -s tests -v
 - test_packaging：wheel 标签/哈希、目标依赖关系、便携 Python 与下载校验。
 - test_web：聊天续写、HTTP 请求校验、历史记录、模型进程异常、超时与取消。
 - test_release：源码包边界、模型选择、排除聊天记录、ZIP 内容与摘要。
+- test_docker：Docker 引擎检测、安装前置条件、下载校验、离线行为、挂载范围与资源归属；不实际安装 Docker。
+
+Docker 模式见 [Docker 说明](../usb_dist/DOCKER.md)。Dockerfile 使用单独的 Linux CPU 依赖，默认不复制本机 libs/models/workspace。
+Container workflow 单独验证原生 Linux amd64 镜像和真实模型；这不等于 Windows 机房的 Docker Desktop 安装已获验证。
 
 GUI 的 API 仅绑定 127.0.0.1，检查 Host/Origin 与每次启动新建的页面令牌；无跨域 API。
 静态资源采用固定白名单，不能浏览 models、libs 或任意本机路径。

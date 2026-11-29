@@ -1,5 +1,8 @@
 # Windows 11 x64 准备与机房验收
 
+本文说明 `run.bat` 的直接运行方式。可选 Docker 自动检测、安装与镜像导入见 [DOCKER.md](DOCKER.md)。
+Docker 路径的权限与 WSL 前置条件单独检查，不适用下方“仅新增一个 Python EXE”的直接运行约束。
+
 目标为 CPython 3.11 x64、预装 javac/java、AVX2 CPU。所有联网操作在准备阶段完成，
 机房只复制 `usb_dist/` 并离线运行，默认 GUI 为本地浏览器聊天界面。用户已明确授权缺少 Python 3.11 时下载配置便携解释器：
 最终允许的唯一新增 EXE 是 `runtime/python311/python.exe`，`libs/` 不包含额外 EXE。

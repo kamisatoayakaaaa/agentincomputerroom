@@ -316,7 +316,7 @@ class ChatStore:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "JavaChat/0.4"
+    server_version = "JavaChat/0.5"
 
     def log_message(self, *_):
         pass
@@ -417,8 +417,10 @@ class Handler(BaseHTTPRequestHandler):
         self.respond(403, {"error": "不支持跨站请求。"})
 
 
-def create_server(store, port=8765):
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+def create_server(store, port=8765, *, container=False):
+    if container and (os.environ.get("JAVA_AGENT_CONTAINER") != "1" or not Path("/.dockerenv").is_file()):
+        raise ValueError("容器监听模式仅可在本项目 Docker 镜像内启用。")
+    server = ThreadingHTTPServer(("0.0.0.0" if container else "127.0.0.1", port), Handler)
     server.daemon_threads = True
     server.store = store
     return server
@@ -429,13 +431,14 @@ def main(argv=None):
     parser.add_argument("--bundle", type=Path, default=BASE, help="本机平台的依赖、模型与 config.json 目录")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--container", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if not 0 <= args.port <= 65535:
         parser.error("端口需为 0–65535。")
     store = ChatStore(args.bundle)
     try:
-        server = create_server(store, args.port)
-    except OSError as exc:
+        server = create_server(store, args.port, container=args.container)
+    except (OSError, ValueError) as exc:
         store.close()
         print("无法启动本地服务：{}。可使用 --port 8766 更换端口。".format(exc), file=sys.stderr)
         return 1

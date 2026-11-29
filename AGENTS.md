@@ -8,11 +8,13 @@
 
 ## 不可破坏的约束
 
-- 运行期使用 Python、javac、java。根据用户第三阶段补充授权，缺少 Python 3.11 时可下载并配置官方 Windows x64 便携 Python，允许携带 `runtime/python311/python.exe`；这是唯一新增解释器例外。第三方 libs 仍不允许额外 EXE；不得引入 Ollama、llama-server、Node、Docker、Maven、Gradle、PowerShell 辅助程序或安装器。
-- 联网仅发生在打包/下载/引导脚本；机房 Agent 和验收脚本离线运行，不修改系统 PATH、注册表，不申请管理员权限。便携解释器能否执行由目标机实际策略决定，不规避限制。
+- 直接运行模式使用 Python、javac、java；允许用户授权的官方便携 `runtime/python311/python.exe`，libs 仍不允许额外 EXE。不得引入 Ollama、llama-server、Node、Maven、Gradle。
+- 根据用户最新授权，增加可选 Docker 模式：检测本机 Docker，缺失时在 Windows x64 联网准备阶段下载经固定 SHA-256 校验的官方 Docker Desktop 安装器并按用户安装。保留直接运行入口。不得绕过学校执行策略、静默提升权限、接受未获用户同意的服务协议、自动重启或修改系统虚拟化功能；缺少 WSL 2/权限时报告具体条件。
+- 联网仅发生在打包/下载/引导脚本；机房 Agent 和验收脚本离线运行。直接运行模式不修改系统 PATH、注册表，不申请管理员权限。Docker 官方安装器按其正常用户级安装行为运行；不自行改系统设置。
 - Python 模块优先使用标准库，不引入 Agent 框架、数据库或 GUI 框架。根据用户第四阶段明确要求，以本地 Web 聊天界面作为正式 GUI：允许标准库 HTTP 服务与预装浏览器，只监听 127.0.0.1，不引入 Node、前端构建链或 CDN。
 - GUI 以聊天为主：粘贴题目/源码，对话内展示完整 Java 代码并支持复制；不要求用户操作文件夹。编译与修复的中间文件由后端管理。
 - 本地 HTTP API 校验 Host、Origin 与会话令牌；模型任务串行执行，原生推理放在独立 Python 进程。GitHub 源码包排除模型、依赖、解释器、聊天记录和本机路径。
+- Docker 镜像内可监听 0.0.0.0，但宿主端口必须只发布到 127.0.0.1；保留 Host/Origin/令牌检查。镜像为 Linux amd64，内置匹配的 Python/JDK/CPU 依赖，不混入 Windows libs。模型只读挂载，对话使用独立卷，不挂载 Docker socket、用户主目录或其他项目；容器使用非 root 用户和独立 bridge 网络。运行无需在线 API；不把本机端口绑定宣传成出站防火墙。
 - 第三方依赖仅来自 `usb_dist/libs/`。入口必须先注入其绝对路径；不得依赖 venv、pip 在线安装或修改系统环境变量。
 - GGUF 只从本地 `models/` 读取，使用 CPU 推理；模型、原生库和生成结果不提交 Git。
 - Windows 原生依赖必须匹配目标 Python 的主/次版本、x64 架构及 Windows wheel；不能直接复制 macOS/Linux 库。DLL/PYD 是否能加载必须在目标机验证，禁止规避学校的执行策略。
