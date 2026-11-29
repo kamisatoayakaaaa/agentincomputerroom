@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "model_path": "models/qwen2.5-coder-3b-instruct-q4_k_m.gguf",
+  "fallback_model_path": "models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+  "n_ctx": 4096,
+  "n_threads": 4,
+  "n_gpu_layers": 0,
+  "temperature": 0.1,
+  "seed": 42,
+  "max_tokens": 2048,
+  "max_retries": 4,
+  "max_java_files": 4,
+  "workspace_dir": "workspace",
+  "java": {
+    "javac_path": "javac",
+    "java_path": "java",
+    "compile_timeout_seconds": 30,
+    "run_timeout_seconds": 5,
+    "max_output_chars": 12000,
+    "max_diagnostic_lines": 16,
+    "max_heap_mb": 256,
+    "release": null,
+    "auto_run_main": true
+  }
+}

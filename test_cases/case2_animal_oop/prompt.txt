@@ -1,0 +1,8 @@
+生成四个文件：Animal.java、Swimmer.java、Lion.java、Fish.java。
+Animal 为抽象类，声明 public abstract String speak()。
+Swimmer 为接口，声明 String swim()。
+Lion 继承 Animal，speak() 返回 "roar"。
+Fish 继承 Animal 并实现 Swimmer，speak() 返回 "blub"，swim() 返回 "swim"。
+在 Lion 中添加 public static void main(String[] args)；使用 Java assert 验证
+Animal 引用的多态行为和 Fish 的接口实现，通过后打印 OOP OK。
+所有文件都不声明 package，每个文件用 // File: 文件名.java 标明。

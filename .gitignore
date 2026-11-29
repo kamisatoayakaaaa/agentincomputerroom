@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.class
+.java-build-*/
+.DS_Store
+.build/
+.dev/
+dist/
+reports/
+usb_dist/runtime/
+usb_dist/acceptance-reports/
+usb_dist/libs/*
+!usb_dist/libs/.gitkeep
+usb_dist/models/*
+!usb_dist/models/.gitkeep
+usb_dist/workspace/*
+!usb_dist/workspace/.gitkeep
