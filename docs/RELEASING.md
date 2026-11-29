@@ -44,6 +44,8 @@ python package_release.py --windows --full --docker-starter
 
 发布时先准备对应 VERSION 的 Release 草稿，再运行 GitHub Actions 的 **Container** workflow，选择 `publish_release=true`。
 该流程在原生 Linux amd64 runner 构建镜像，下载已校验的 1.5B 模型，完成真实聊天/编译验收后导出并上传镜像。
+**Release bundles** workflow 可在 GitHub 上重新准备 Windows 依赖与便携 Python，打包并上传源码、Docker 入口和 Windows 运行包及校验值。
+此流程只向已存在的发行草稿上传，不直接修改已公开的发行版。ZIP 字节摘要以这一次构建附带的清单为准。
 确认 Windows/Ubuntu 单元测试、Container 流程及全部附件通过后，再公开该 Release。
 `docker/export_image.py` 只负责导出，不代替真实容器验收。不得把未验证镜像标记成已通过。
 

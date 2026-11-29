@@ -1,0 +1,39 @@
+name: Release bundles
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Require an existing release draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(cat usb_dist/VERSION)
+          test "$(gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+      - name: Prepare verified Windows dependencies and Python
+        run: |
+          python build_libs.py --python-version 3.11
+          python bootstrap_python.py --portable --prepare-only
+      - name: Package source and launchers
+        run: python package_release.py --windows --docker-starter
+      - name: Upload checksummed bundles
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(cat usb_dist/VERSION)
+          gh release upload "v$version" dist/*.zip dist/release-manifest.json dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
