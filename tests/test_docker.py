@@ -20,6 +20,12 @@ from web_server import create_server
 
 class DockerTests(unittest.TestCase):
     def setUp(self):
+        # Helpers are tested without CLI main(), which normally sets UTF-8.
+        # Capture their progress output so English Windows console encodings
+        # do not replace the intended installer/hash exception under test.
+        output = contextlib.redirect_stdout(io.StringIO())
+        output.__enter__()
+        self.addCleanup(output.__exit__, None, None, None)
         self.temp = tempfile.TemporaryDirectory(prefix="docker 中文 ")
         self.root = Path(self.temp.name)
         self.args = argparse.Namespace(bundle=self.root, cache_dir=self.root / "cache", image_archive=None,
@@ -188,6 +194,11 @@ class DockerTests(unittest.TestCase):
             self.assertEqual(boot.main(["--check","--cache-dir",str(self.root/"new")]),0)
         prepare.assert_not_called()
         self.assertFalse((self.root/"new").exists())
+
+    def test_cli_help_uses_utf8_without_docker_or_dependencies(self):
+        result = subprocess.run([sys.executable,"-I","-S",str(PROJECT/"usb_dist/docker_bootstrap.py"),"--help"],capture_output=True,timeout=10)
+        self.assertEqual(result.returncode,0,result.stderr.decode("utf-8","replace"))
+        self.assertIn("检测",result.stdout.decode("utf-8"))
 
     def test_container_bind_is_rejected_on_normal_host(self):
         with patch.dict(os.environ,{"JAVA_AGENT_CONTAINER":"0"}):
