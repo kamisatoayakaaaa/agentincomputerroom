@@ -43,7 +43,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip scikit-build-core "cmake<4" wheel
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -m pip wheel --no-deps --no-build-isolation --config-settings=build-dir=build/cpu-avx2 --wheel-dir out upstream -v
+          python -m pip wheel --no-deps --no-build-isolation --config-settings=build-dir=build/cpu-avx2 --wheel-dir out ./upstream -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem upstream -Filter CMakeCache.txt -Recurse | Select-Object -First 1 | Copy-Item -Destination out/CMakeCache.txt
           git -C upstream rev-parse HEAD | Set-Content out/upstream-commit.txt
