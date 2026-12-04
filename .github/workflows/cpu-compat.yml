@@ -1,0 +1,67 @@
+name: Windows AVX2 compatibility wheel
+on:
+  push:
+    branches: ['codex/cpu-compat-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      CMAKE_GENERATOR: Visual Studio 17 2022
+      CMAKE_GENERATOR_PLATFORM: x64
+      CMAKE_BUILD_PARALLEL_LEVEL: '4'
+      CMAKE_ARGS: >-
+        -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON
+        -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=OFF
+        -DGGML_AVX512=OFF -DGGML_AVX512_VBMI=OFF
+        -DGGML_AVX512_VNNI=OFF -DGGML_AVX512_BF16=OFF
+        -DGGML_AVX_VNNI=OFF -DGGML_CPU_ALL_VARIANTS=OFF
+        -DGGML_BACKEND_DL=OFF -DGGML_OPENMP=OFF -DGGML_LLAMAFILE=OFF
+        -DGGML_AMX_TILE=OFF -DGGML_AMX_INT8=OFF -DGGML_AMX_BF16=OFF
+        -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_BUILD_EXAMPLES=OFF
+        -DLLAMA_BUILD_SERVER=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_CURL=OFF
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: abetlen/llama-cpp-python
+          ref: v0.3.38
+          path: upstream
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - name: Build a portable AVX2 CPU wheel
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip scikit-build-core "cmake<4" wheel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip wheel --no-deps --no-build-isolation --config-settings=build-dir=build/cpu-avx2 --wheel-dir out upstream -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem upstream -Filter CMakeCache.txt -Recurse | Select-Object -First 1 | Copy-Item -Destination out/CMakeCache.txt
+          git -C upstream rev-parse HEAD | Set-Content out/upstream-commit.txt
+          git -C upstream/vendor/llama.cpp rev-parse HEAD | Set-Content out/llama-commit.txt
+      - name: Install matching Python 3.11 dependencies
+        shell: pwsh
+        run: |
+          $wheel = (Get-ChildItem out/*.whl | Select-Object -First 1).FullName
+          python -m pip install --target smoke-libs --no-compile $wheel numpy==2.4.6 diskcache==5.6.3 jinja2==3.1.6 MarkupSafe==3.0.4 typing_extensions==4.16.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify and run the real Qwen 1.5B model
+        run: |
+          python download_models.py --output smoke-models --model fallback
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python .github/scripts/windows_cpu_smoke.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-py311-avx2
+          path: out/
+          retention-days: 14
