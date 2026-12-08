@@ -4,7 +4,7 @@
 
 ## 构建
 
-先完成依赖、模型、便携 Python 准备和测试，再执行：
+先完成依赖、模型、便携 Python、便携 JDK（`python bootstrap_jdk.py`）准备和测试，再执行：
 
 ```console
 python package_release.py --windows --full --docker-starter
@@ -15,14 +15,14 @@ python package_release.py --windows --full --docker-starter
 | 文件 | 内容 | 用途 |
 |---|---|---|
 | agentincomputerroom-VERSION-source.zip | 源码、GUI 静态文件、示例、测试、文档 | GitHub 源码交付 |
-| agentincomputerroom-VERSION-windows-x64-py311.zip | GUI、Windows 依赖、便携 Python、模型下载器 | GitHub Release 附件；联网准备模型后使用 |
+| agentincomputerroom-VERSION-windows-x64-py311.zip | GUI、Windows 依赖、便携 Python/JDK、准备脚本 | GitHub Release 附件；联网准备模型后使用 |
 | agentincomputerroom-VERSION-windows-x64-py311-full.zip | 上述内容及两款 GGUF | 本地 U 盘部署 |
 | agentincomputerroom-VERSION-docker-starter.zip | 检测/安装/下载脚本及说明 | 使用已有 Python 自动准备 Docker 版 |
 
 每个 ZIP 完成 CRC 校验，SHA-256 与大小记录在 dist/release-manifest.json 和 SHA256SUMS.txt。
 权重按原文件存储，避免无收益的重复压缩。`--windows` / `--full` 省略时只生成源码 ZIP。
 
-完整包约 3.1 GiB，超过 GitHub Release **单附件 2 GiB** 上限，因此上传无模型 Windows 包即可。
+完整包超过 GitHub Release **单附件 2 GiB** 上限，因此上传无模型 Windows 包即可。
 模型由下载器从官方固定版本仓库获取。参见 [GitHub Release 限制](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)。
 
 ## 发布边界
@@ -44,7 +44,7 @@ python package_release.py --windows --full --docker-starter
 
 发布时先准备对应 VERSION 的 Release 草稿，再运行 GitHub Actions 的 **Container** workflow，选择 `publish_release=true`。
 该流程在原生 Linux amd64 runner 构建镜像，下载已校验的 1.5B 模型，完成真实聊天/编译验收后导出并上传镜像。
-**Release bundles** workflow 可在 GitHub 上重新准备 Windows 依赖与便携 Python，打包并上传源码、Docker 入口和 Windows 运行包及校验值。
+**Release bundles** workflow 可在 GitHub 上重新准备 Windows 依赖、便携 Python/JDK，打包并上传源码、Docker 入口和 Windows 运行包及校验值。
 此流程只向已存在的发行草稿上传，不直接修改已公开的发行版。ZIP 字节摘要以这一次构建附带的清单为准。
 确认 Windows/Ubuntu 单元测试、Container 流程及全部附件通过后，再公开该 Release。
 `docker/export_image.py` 只负责导出，不代替真实容器验收。不得把未验证镜像标记成已通过。

@@ -31,6 +31,9 @@
 
 ## Windows 直接运行
 
+完整便携包可同时携带 Python、JDK 和模型，准备完成后直接双击 `run.bat`，无需在机房安装 Java 或配置环境变量。Windows 默认自动选择目录中的 `runtime/jdk17/`；显式配置的 Java 路径仍优先。
+已发布的 v0.5.0 旧 Windows ZIP 尚未包含此便携 JDK 支持；需要自带 Java 的完整包请按下方当前源码步骤准备。
+
 从 Releases 下载 Windows x64 / Python 3.11 运行包，解压到可写目录。运行包不含模型，需要先在有网的准备机执行一次：
 
 ```console
@@ -56,6 +59,7 @@ http://127.0.0.1:8765
 
 ```console
 python bootstrap_python.py --portable
+python bootstrap_jdk.py
 python build_libs.py --python-version 3.11
 python download_models.py --model all
 python usb_dist/verify_bundle.py --models all
@@ -73,13 +77,13 @@ macOS/Linux 交叉准备 Windows 解释器时，第一条加 `--prepare-only`。
 |---|---|
 | 操作系统 | Windows 11 x64 |
 | Python | CPython 3.11 x64；预装或准备好的便携解释器 |
-| Java | 预装 JDK，javac / java 在 PATH 中，或在 config.json 配置绝对路径 |
+| Java | 准备好的便携 JDK 17 自动选用，无需预装；也可在 config.json 指定已有 JDK |
 | CPU | 支持 AVX2，纯 CPU 推理 |
 | 内存 | 8 GB 优先 1.5B；16 GB 可选择 3B |
 | C++ 运行库 | 适用的 x64 MSVCP140 / VCOMP140 等 DLL，详见部署说明 |
 | 浏览器 | 预装的现代浏览器 |
 
-直接运行包不携带 JDK、Ollama、llama-server、Node 或安装器。随包携带的 EXE 仅为便携 Python；libs 中不含额外 EXE。
+直接运行包允许携带官方便携 Python 和校验清单内的官方 JDK 工具；libs 中不含额外 EXE。不引入 Ollama、llama-server、Node 或系统安装器。
 Docker 是另外的可选运行路径，官方安装器下载到用户缓存，JDK 和 Linux 依赖放在镜像中。
 
 ## 模型和依赖

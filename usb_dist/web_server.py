@@ -24,6 +24,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from src.extractor import ExtractionError, extract_java_files
 from src.main import OfflineJavaAgent, Task, load_config
+from src.java_runner import JavaRunner, resolve_jdk_tool
 
 MAX_BODY = 128 * 1024
 ID = re.compile(r"^[0-9a-f]{24}$")
@@ -166,13 +167,20 @@ class ChatStore:
         self.worker = None
         self.thread = None
         self.timeout = timeout
-        self.worker_command = worker_command or [sys.executable, "-I", "-S", str(BASE / "web_worker.py")]
+        self.worker_command = worker_command or [sys.executable, "-B", "-X", "utf8", "-I", "-S", str(BASE / "web_worker.py")]
         self.catalog = examples()
         for path in self.root.glob("*/job.json"):
             value = read_json(path)
             if value and value["status"] == "running":
                 value.update(status="interrupted", error="服务已重启，上次任务未完成。")
                 write_json(path, value)
+
+    def jdk_available(self):
+        try:
+            runner = JavaRunner.from_config(self.bundle / "config.json")
+            return all(resolve_jdk_tool(value) for value in (runner.javac_path, runner.java_path))
+        except (OSError, ValueError):
+            return False
 
     def job_path(self, job_id):
         if not isinstance(job_id, str) or not ID.fullmatch(job_id):
@@ -368,7 +376,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, {"version": (BASE / "VERSION").read_text().strip(), "models": models,
                                    "conversations": store.conversations(), "active_job": store.active,
                                    "examples": {key: {"label": item["label"], "message": item["message"]} for key, item in store.catalog.items()},
-                                   "threads": store.config["n_threads"], "jdk_available": all(shutil.which(store.config["java"][key]) for key in ("javac_path", "java_path"))})
+                                   "threads": store.config["n_threads"], "jdk_available": bool(store.jdk_available())})
             elif url.path.startswith("/api/conversations/"):
                 cid = url.path.rsplit("/", 1)[-1]
                 if not ID.fullmatch(cid):

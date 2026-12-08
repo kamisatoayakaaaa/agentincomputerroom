@@ -19,7 +19,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE))
-from verify_bundle import scan_executables, verify_libs, verify_models, verify_runtime
+from verify_bundle import scan_executables, verify_libs, verify_models, verify_runtime, verify_jdk
 
 
 def native_prerequisites(libs, external_dlls):
@@ -128,7 +128,8 @@ def main(argv=None):
     print("检查依赖文件与模型校验值……", flush=True)
     checks["libraries"] = verify_libs(bundle / "libs", check_runtime=True)
     checks["models"] = verify_models(bundle / "models", args.model)
-    checks["executables"] = scan_executables(bundle)
+    checks["portable_jdk"] = verify_jdk(bundle)
+    checks["executables"] = scan_executables(bundle, jdk_check=checks["portable_jdk"])
     checks["portable_python"] = verify_runtime(bundle)
     if not args.development:
         checks["windows_python"] = {"ok": os.name == "nt" and sys.version_info[:2] == (3, 11) and struct.calcsize("P") == 8}
@@ -137,7 +138,7 @@ def main(argv=None):
         for model in ("fallback", "primary") if args.model == "all" else [args.model]:
             output = report_dir / (model + ".json")
             log = report_dir / (model + ".log")
-            command = [sys.executable, "-I", "-S", str(Path(__file__).resolve()), "--worker", "--bundle", str(bundle),
+            command = [sys.executable, "-B", "-X", "utf8", "-I", "-S", str(Path(__file__).resolve()), "--worker", "--bundle", str(bundle),
                        "--model", model, "--worker-report", str(output)]
             print("开始真实模型测试: {}，日志 {}".format(model, log), flush=True)
             timed_out = False

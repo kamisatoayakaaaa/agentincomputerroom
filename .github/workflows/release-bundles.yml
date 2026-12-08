@@ -25,10 +25,11 @@ jobs:
         run: |
           version=$(cat usb_dist/VERSION)
           test "$(gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
-      - name: Prepare verified Windows dependencies and Python
+      - name: Prepare verified Windows dependencies, Python and JDK
         run: |
           python build_libs.py --python-version 3.11
           python bootstrap_python.py --portable --prepare-only
+          python bootstrap_jdk.py
       - name: Package source and launchers
         run: python package_release.py --windows --docker-starter
       - name: Upload checksummed bundles

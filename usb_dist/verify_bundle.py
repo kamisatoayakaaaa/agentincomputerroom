@@ -208,10 +208,50 @@ def verify_models(models, selection="all"):
         return {"ok": False, "errors": [str(exc)]}
 
 
-def scan_executables(bundle):
-    """Only the explicitly opted-in portable interpreter may be an EXE."""
+def verify_jdk(bundle):
+    """Validate the optional, explicitly authorized Windows x64 portable JDK."""
+    folder = Path(bundle) / "runtime/jdk17"
+    if not folder.exists() and not folder.is_symlink():
+        return {"ok": True, "bundled": False, "status": "没有随包 JDK，使用配置或系统中的 Java"}
+    try:
+        if folder.is_symlink():
+            raise ValueError("随包 JDK 不能是符号链接")
+        manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        files = manifest["files"]
+        if (manifest.get("schema_version") != 1 or manifest.get("platform") != "win_amd64"
+                or manifest.get("major") != 17 or not isinstance(files, dict)):
+            raise ValueError("JDK 清单格式或目标版本不正确")
+        required = {"bin/java.exe", "bin/javac.exe", "bin/server/jvm.dll", "lib/modules", "release", "legal/java.base/LICENSE"}
+        if not required <= set(files):
+            raise ValueError("JDK 清单缺少编译器、运行库、模块或许可证")
+        errors = verify_files(folder, files, ignored=("manifest.json",))
+        if errors:
+            raise ValueError("; ".join(errors[:12]))
+        declared_exes = manifest.get("executables", [])
+        if not isinstance(declared_exes, list) or not all(isinstance(name, str) for name in declared_exes):
+            raise ValueError("JDK 可执行文件清单不正确")
+        exes = sorted(name for name in files if Path(name).suffix.lower() == ".exe")
+        if sorted(declared_exes) != exes:
+            errors.append("JDK EXE 清单与文件清单不一致")
+        for name in files:
+            if Path(name).suffix.lower() in (".exe", ".dll"):
+                safe_relative(name)
+                pe = inspect_pe(folder / name)
+                if not pe or pe["machine"] != 0x8664 or pe["is_dll"] != name.lower().endswith(".dll"):
+                    errors.append("JDK 原生文件不是预期的 Windows x64 PE: " + name)
+        return {"ok": not errors, "bundled": True, "errors": errors, "version": manifest["version"],
+                "platform": manifest["platform"], "file_count": len(files), "executables": exes}
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        return {"ok": False, "bundled": True, "errors": [str(exc)]}
+
+
+def scan_executables(bundle, *, jdk_check=None):
+    """Allow portable Python and only the verified official JDK's listed EXEs."""
     bundle = Path(bundle)
     allowed = {"runtime/python311/python.exe"}
+    jdk_check = verify_jdk(bundle) if jdk_check is None else jdk_check
+    if jdk_check["ok"]:
+        allowed.update("runtime/jdk17/" + name for name in jdk_check.get("executables", []))
     unexpected, present = [], []
     for path in bundle.rglob("*"):
         if path.is_file() and path.suffix.lower() in (".exe", ".com"):
@@ -219,7 +259,7 @@ def scan_executables(bundle):
             present.append(name)
             if name not in allowed:
                 unexpected.append(name)
-    return {"ok": not unexpected, "executables": present, "unexpected": unexpected}
+    return {"ok": not unexpected and jdk_check["ok"], "executables": sorted(present), "unexpected": unexpected}
 
 
 def verify_runtime(bundle):
@@ -243,8 +283,10 @@ def main(argv=None):
     parser.add_argument("--check-runtime", action="store_true")
     parser.add_argument("--report", type=Path)
     args = parser.parse_args(argv)
+    jdk = verify_jdk(args.bundle)
     report = {"libraries": verify_libs(args.bundle / "libs", check_runtime=args.check_runtime),
-              "executables": scan_executables(args.bundle), "python_runtime": verify_runtime(args.bundle)}
+              "executables": scan_executables(args.bundle, jdk_check=jdk),
+              "python_runtime": verify_runtime(args.bundle), "jdk_runtime": jdk}
     if args.models != "none":
         report["models"] = verify_models(args.bundle / "models", args.models)
     report["ok"] = all(value["ok"] for value in report.values())

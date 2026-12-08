@@ -10,6 +10,9 @@ permissions:
 
 jobs:
   unit:
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: utf-8
     name: Python 3.11 / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
@@ -28,6 +31,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Prepare portable Windows JDK for relocation tests
+        if: runner.os == 'Windows'
+        run: python bootstrap_jdk.py
       - name: Model-free tests with real JDK and local HTTP
         run: python -m unittest discover -s tests -v
       - name: Build source archive

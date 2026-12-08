@@ -87,7 +87,7 @@ def available_memory() -> Tuple[Optional[int], Optional[int]]:
 
 def probe_llama(libs: Path, timeout: float) -> Tuple[bool, str]:
     try:
-        result = subprocess.run([sys.executable, "-I", "-S", "-c", _LLAMA_PROBE, str(libs)],
+        result = subprocess.run([sys.executable, "-B", "-X", "utf8", "-I", "-S", "-c", _LLAMA_PROBE, str(libs)],
                                 stdin=subprocess.DEVNULL, capture_output=True,
                                 timeout=timeout, shell=False)
     except subprocess.TimeoutExpired:

@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -71,12 +72,12 @@ def _jdk_environment() -> Dict[str, str]:
 
 
 def resolve_jdk_tool(command: str) -> str:
-    """Find the configured preinstalled tool; never search/download a bundled JDK."""
+    """Resolve an already selected local JDK tool without installing anything."""
     if not isinstance(command, str) or not command.strip():
         raise ValueError("JDK 工具路径不能为空")
     candidate = shutil.which(command)
     if not candidate:
-        raise FileNotFoundError("找不到预装 JDK 工具，请在 config.json 配置绝对路径: " + command)
+        raise FileNotFoundError("找不到 JDK 工具；请准备 runtime/jdk17，或在 config.json 配置已有 JDK 的路径: " + command)
     path = Path(candidate).resolve()
     if path.suffix.lower() in (".bat", ".cmd", ".ps1", ".sh"):
         raise ValueError("请直接指定白名单内的 javac/java 可执行文件: " + str(path))
@@ -243,7 +244,19 @@ class JavaRunner:
         if not isinstance(config, dict) or not isinstance(config.get("java", {}), dict):
             raise ValueError("config.json 及其 java 字段必须是对象")
         options = dict(config.get("java", {}))
-        # Bare names resolve via PATH. Explicit relative paths resolve against
+        # Resolve against the bundle on each launch, so moving the entire folder
+        # to another drive never persists a build-machine or drive-letter path.
+        bundled = path.parent / "runtime/jdk17"
+        defaults = all(options.get(key, tool) == tool for key, tool in
+                       (("javac_path", "javac"), ("java_path", "java")))
+        if sys.platform == "win32" and bundled.exists() and defaults:
+            for key, tool in (("javac_path", "javac"), ("java_path", "java")):
+                executable = bundled / "bin" / (tool + ".exe")
+                if not executable.is_file():
+                    raise ValueError("随包 JDK 不完整，缺少 " + str(executable))
+                options[key] = str(executable.resolve())
+        # Explicit selections win as a pair; bare names otherwise use PATH.
+        # Explicit relative paths resolve against
         # config.json, never against the task's source directory.
         for name in ("javac_path", "java_path"):
             value = options.get(name)

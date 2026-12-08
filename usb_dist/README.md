@@ -18,6 +18,8 @@ Enter 发送，Shift + Enter 换行。支持停止生成，刷新页面后可以
 默认使用 1.5B 模型，也可以选择 3B；任务模式默认自动判断，需要时可明确选择补全、生成或修复。
 默认最多 4 次自动修复。没有测试入口时显示“仅编译通过”，不把它当作逻辑测试通过。
 
+完整便携包包含 `runtime/python311/` 和 `runtime/jdk17/`，无需机房预装 Python 或 JDK。默认配置会按当前文件夹位置使用随包 `java.exe` / `javac.exe`，换盘符后仍有效；不修改系统 PATH 或 JAVA_HOME。
+
 ## 不带模型的 Windows 发行包
 
 GitHub 上的 Windows 运行包包含依赖和便携 Python，不包含 GGUF。先在有网的电脑打开该目录，执行：
@@ -32,9 +34,10 @@ runtime\python311\python.exe -I -S download_models.py --output models --model fa
 
 ## 条件与验收
 
-- Windows 11 x64、Python 3.11 x64、预装 JDK，CPU 支持 AVX2。
+- Windows 11 x64、Python 3.11 x64、JDK 17，CPU 支持 AVX2。Python 和 JDK 可由完整包携带。
 - 8 GB 机器优先选择 1.5B；3B 建议 16 GB 内存。
-- 运行包唯一携带的 EXE 是用户授权的便携 `python.exe`。不携带模型服务程序或 JDK。
+- 允许的 EXE 为用户授权的便携 `python.exe` 和通过官方 SHA-256 校验、清单登记的 JDK 工具，不携带独立模型服务程序。
+- 若目录没有 `runtime/jdk17/`，在联网准备机运行 `python bootstrap_jdk.py` 后再复制；配置了显式 Java 路径时，优先使用该配置。
 - 若缺少 MSVCP140 / VCOMP140，应在准备阶段补齐适用的 x64 运行库，见 [DEPLOYMENT.md](DEPLOYMENT.md)。
 
 ```console

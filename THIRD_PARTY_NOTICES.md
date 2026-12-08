@@ -5,6 +5,7 @@
 | 组件 | 来源与许可位置 |
 |---|---|
 | Python 3.11.9 嵌入式发行版 | [Python 官方发行页面](https://www.python.org/downloads/release/python-3119/)，运行包保留 runtime/python311/LICENSE.txt |
+| Eclipse Temurin OpenJDK 17.0.21.1+2 Windows x64 | [官方发布](https://github.com/adoptium/temurin17-binaries/releases/tag/jdk-17.0.21.1%2B2)，保留 runtime/jdk17/legal/、NOTICE 与 lib/src.zip；依各模块的 GPLv2 / Classpath Exception 及其他组件许可证分发 |
 | llama-cpp-python | [官方仓库](https://github.com/abetlen/llama-cpp-python)，wheel 许可证保留在 libs 的 dist-info 目录中 |
 | NumPy / Jinja2 / MarkupSafe / diskcache / typing_extensions | 来源为 PyPI wheel；许可证与 dist-info 元数据随依赖保留 |
 | Qwen2.5-Coder-1.5B-Instruct-GGUF | [官方模型仓库](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF)，下载器保留 fallback.LICENSE.txt 与 MODEL_CARD.md |

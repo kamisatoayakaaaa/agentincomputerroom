@@ -196,6 +196,16 @@ class ChatHTTPTests(StoreFixture):
         self.assertEqual(self.request("/api/state")[0], 200)
         self.assertEqual(self.request("/", auth=False, headers={"Sec-Fetch-Site":"cross-site", "Sec-Fetch-Mode":"navigate"})[0], 200)
 
+    def test_status_detects_bundled_jdk_without_machine_java(self):
+        from unittest.mock import patch
+        from src.java_runner import JavaRunner
+        runner = JavaRunner(javac_path="portable/javac.exe", java_path="portable/java.exe")
+        with patch("web_server.JavaRunner.from_config", return_value=runner), \
+                patch("web_server.resolve_jdk_tool", side_effect=lambda name: name):
+            self.assertTrue(json.loads(self.request("/api/state")[2])["jdk_available"])
+        with patch("web_server.JavaRunner.from_config", side_effect=ValueError("broken bundled JDK")):
+            self.assertFalse(json.loads(self.request("/api/state")[2])["jdk_available"])
+
     def test_http_submit_poll_and_history(self):
         status, _, body = self.request("/api/chat", method="POST", body={"message":"实现 Answer"})
         self.assertEqual(status, 202)

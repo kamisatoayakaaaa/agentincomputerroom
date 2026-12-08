@@ -11,11 +11,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "usb_dist"))
-from verify_bundle import scan_executables, verify_libs, verify_models, verify_runtime
+from verify_bundle import scan_executables, verify_libs, verify_models, verify_runtime, verify_jdk
 
 SOURCE_FILES = ("AGENTS.md", "README.md", "README.en.md", "THIRD_PARTY_NOTICES.md", ".gitignore", ".gitattributes",
-                "build_libs.py", "bootstrap_python.py", "download_models.py", "package_release.py", "Dockerfile", ".dockerignore")
-SOURCE_DIRS = ("tests", "test_cases", "docs", ".github", "docker", "usb_dist/src", "usb_dist/web", "usb_dist/acceptance_cases")
+                "build_libs.py", "bootstrap_python.py", "bootstrap_jdk.py", "bootstrap_msvc.py", "build_support_kit.py",
+                "download_models.py", "package_release.py", "Dockerfile", ".dockerignore")
+SOURCE_DIRS = ("tests", "test_cases", "docs", ".github", "docker", "support_kit", "usb_dist/src", "usb_dist/web", "usb_dist/acceptance_cases")
 EXCLUDED_PARTS = {".git", "__pycache__", ".build", ".pytest_cache", "workspace", "acceptance-reports"}
 
 
@@ -58,6 +59,7 @@ def runtime_files(bundle, *, include_models=False):
             continue
         result[name.as_posix()] = path
     result["download_models.py"] = ROOT / "download_models.py"
+    result["bootstrap_jdk.py"] = ROOT / "bootstrap_jdk.py"
     return result
 
 
@@ -115,7 +117,11 @@ def main(argv=None):
             results.append(make_zip(args.output / (name + ".zip"), docker_starter_files(), name))
         if args.windows or args.full:
             bundle = ROOT / "usb_dist"
-            checks = {"libs": verify_libs(bundle / "libs"), "runtime": verify_runtime(bundle), "exe": scan_executables(bundle)}
+            jdk = verify_jdk(bundle)
+            if not jdk.get("bundled"):
+                raise ValueError("请先运行 bootstrap_jdk.py，为 Windows 运行包准备便携 JDK。")
+            checks = {"libs": verify_libs(bundle / "libs"), "runtime": verify_runtime(bundle),
+                      "jdk": jdk, "exe": scan_executables(bundle, jdk_check=jdk)}
             if checks["libs"].get("target", {}).get("python_version") != "3.11" or checks["libs"].get("target", {}).get("platform") != "win_amd64":
                 raise ValueError("此发行包要求 Windows x64 / Python 3.11 的 libs，请先按该目标重建。")
             if not (bundle / "runtime/python311/python.exe").is_file():

@@ -199,6 +199,15 @@ class EngineTests(unittest.TestCase):
             engine.generate([{"role": "user", "content": "test"}])
         self.assertEqual(self.models, [])
 
+    def test_illegal_instruction_has_cpu_specific_repair_message(self):
+        for message in ("Windows exception 0xc000001d", "WinError -1073741795"):
+            with self.subTest(message=message):
+                def factory(**kwargs):
+                    raise OSError(message)
+                engine = LLMEngine(self.base, self.config, llama_factory=factory)
+                with self.assertRaisesRegex(ModelError, "CPU 非法指令"):
+                    engine.generate([{"role": "user", "content": "test"}])
+
     def test_bad_inference_configuration(self):
         for options in ({"n_gpu_layers": 1}, {"n_ctx": 0}, {"n_threads": True}, {"temperature": float("nan")}, {"max_tokens": 4096}):
             with self.subTest(options=options), self.assertRaises(ValueError):

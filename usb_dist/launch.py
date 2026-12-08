@@ -39,7 +39,7 @@ def main():
         return run_web()
     selected = selected_interpreter()
     if selected and selected.is_file() and selected != Path(sys.executable).resolve():
-        os.execv(str(selected), [str(selected), "-I", "-S", str(Path(__file__).resolve())] + sys.argv[1:])
+        os.execv(str(selected), [str(selected), "-B", "-X", "utf8", "-I", "-S", str(Path(__file__).resolve())] + sys.argv[1:])
     print("需要 CPython {}.{} x64；请先在联网准备机运行 bootstrap_python.py，或使用匹配版本的解释器。".format(*target), file=sys.stderr)
     return 2
 

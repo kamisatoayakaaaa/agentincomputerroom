@@ -43,13 +43,14 @@ To prepare from source on a machine with Python 3.9+ and pip:
 
 ```console
 python bootstrap_python.py --portable
+python bootstrap_jdk.py
 python build_libs.py --python-version 3.11
 python download_models.py --model all
 python usb_dist/verify_bundle.py --models all
 ```
 
 When preparing Windows Python on macOS/Linux, add `--prepare-only` to the first command.
-Copy all of `usb_dist` to the Windows machine. A preinstalled JDK and compatible x64 MSVC runtime are required.
+Copy all of `usb_dist` to the Windows machine. On Windows the default Java configuration automatically uses `runtime/jdk17`, so no machine Java installation, PATH or JAVA_HOME setup is needed. Explicit Java paths still take precedence. Prepare the compatible x64 MSVC DLLs for the inference library as described in DEPLOYMENT.md. The older published v0.5.0 ZIP predates portable JDK support; rebuild from this source for a bundle with Java included.
 
 ## Validation and scope
 

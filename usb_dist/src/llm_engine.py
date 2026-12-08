@@ -131,6 +131,9 @@ class LLMEngine:
         except ModelError:
             raise
         except Exception as exc:
+            details = str(exc).lower()
+            if any(code in details for code in ("0xc000001d", "-1073741795", "3221225501")):
+                raise ModelError("本地推理库触发 CPU 非法指令 (0xC000001D)。请使用与此 CPU 匹配的 AVX2 兼容依赖修复包；只重装 Python 无法修复此问题。原始错误: " + str(exc)) from exc
             raise ModelError("本地模型加载失败: {}。请检查 DLL/PYD 与 Python 版本；内存不足时切换 1.5B 或降低 n_ctx。".format(exc)) from exc
         return self._model
 

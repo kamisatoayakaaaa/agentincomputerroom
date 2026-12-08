@@ -8,7 +8,7 @@
 
 ## 不可破坏的约束
 
-- 直接运行模式使用 Python、javac、java；允许用户授权的官方便携 `runtime/python311/python.exe`，libs 仍不允许额外 EXE。不得引入 Ollama、llama-server、Node、Maven、Gradle。
+- 直接运行模式使用 Python、javac、java；允许用户授权的官方便携 `runtime/python311/python.exe`。根据用户最新授权，可携带经过官方 SHA-256 校验的 Windows x64 便携 JDK 于 `runtime/jdk17/`，包含其清单登记的官方 EXE/DLL、模块和许可证；默认自动使用随包 JDK，不要求机房预装 Java。libs 仍不允许额外 EXE。不得引入 Ollama、llama-server、Node、Maven、Gradle。
 - 根据用户最新授权，增加可选 Docker 模式：检测本机 Docker，缺失时在 Windows x64 联网准备阶段下载经固定 SHA-256 校验的官方 Docker Desktop 安装器并按用户安装。保留直接运行入口。不得绕过学校执行策略、静默提升权限、接受未获用户同意的服务协议、自动重启或修改系统虚拟化功能；缺少 WSL 2/权限时报告具体条件。
 - 联网仅发生在打包/下载/引导脚本；机房 Agent 和验收脚本离线运行。直接运行模式不修改系统 PATH、注册表，不申请管理员权限。Docker 官方安装器按其正常用户级安装行为运行；不自行改系统设置。
 - Python 模块优先使用标准库，不引入 Agent 框架、数据库或 GUI 框架。根据用户第四阶段明确要求，以本地 Web 聊天界面作为正式 GUI：允许标准库 HTTP 服务与预装浏览器，只监听 127.0.0.1，不引入 Node、前端构建链或 CDN。

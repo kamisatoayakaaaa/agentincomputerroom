@@ -1,11 +1,11 @@
 # Windows 11 x64 准备与机房验收
 
 本文说明 `run.bat` 的直接运行方式。可选 Docker 自动检测、安装与镜像导入见 [DOCKER.md](DOCKER.md)。
-Docker 路径的权限与 WSL 前置条件单独检查，不适用下方“仅新增一个 Python EXE”的直接运行约束。
+Docker 路径的权限与 WSL 前置条件单独检查；直接运行方式不需要 Docker。
 
-目标为 CPython 3.11 x64、预装 javac/java、AVX2 CPU。所有联网操作在准备阶段完成，
-机房只复制 `usb_dist/` 并离线运行，默认 GUI 为本地浏览器聊天界面。用户已明确授权缺少 Python 3.11 时下载配置便携解释器：
-最终允许的唯一新增 EXE 是 `runtime/python311/python.exe`，`libs/` 不包含额外 EXE。
+目标为 CPython 3.11 x64、JDK 17、AVX2 CPU。所有联网操作在准备阶段完成，
+机房只复制 `usb_dist/` 并离线运行，默认 GUI 为本地浏览器聊天界面。用户已明确授权便携 Python 和 JDK：
+允许携带 `runtime/python311/python.exe` 及 `runtime/jdk17/` 清单内的官方 JDK 工具，`libs/` 不包含额外 EXE。
 
 ## 一、联网准备机
 
@@ -14,6 +14,7 @@ Docker 路径的权限与 WSL 前置条件单独检查，不适用下方“仅�
 
 ```console
 python bootstrap_python.py
+python bootstrap_jdk.py
 python build_libs.py --python-version 3.11
 python download_models.py --model all
 ```
@@ -35,6 +36,9 @@ python download_models.py --model all
 参见 [Python 嵌入式发行说明](https://docs.python.org/3.11/using/windows.html#the-embeddable-package)。
 
 ## 二、依赖打包与重建
+
+便携 JDK 使用官方 [Eclipse Temurin Windows x64 ZIP](https://github.com/adoptium/temurin17-binaries/releases/tag/jdk-17.0.21.1%2B2)，固定版本 **17.0.21.1+2**。`bootstrap_jdk.py` 核对官方 SHA-256、检查 ZIP 路径及原生架构，再完整解包到 `runtime/jdk17/`，保留模块和许可证，不运行安装器。
+已有 ZIP 时可用 `python bootstrap_jdk.py --archive 文件.zip` 离线准备。运行器在 Windows 默认使用该目录的编译器和 JVM，不设置系统 PATH、JAVA_HOME 或注册表；显式配置的 Java 路径优先，没有随包 JDK 时才保留原有系统 Java 用法。Linux Docker 继续使用镜像内的 Linux JDK。
 
 `build_libs.py` 从 [llama-cpp-python 官方 CPU wheel 索引](https://abetlen.github.io/llama-cpp-python/whl/cpu/llama-cpp-python/)
 选择固定版本（默认 0.3.38）的兼容 wheel，再从 PyPI 下载依赖。只接受二进制 wheel，缺少目标 wheel
@@ -101,7 +105,7 @@ python usb_dist/verify_bundle.py --models all --report reports/bundle-integrity.
 ```
 
 要求 `ok=true`，库文件无丢失/变更/额外文件，模型哈希一致，便携 Python 校验一致，
-EXE 列表只有用户授权的 `runtime/python311/python.exe`（使用预装 Python 时也可为空）。
+EXE 列表只允许用户授权的 `runtime/python311/python.exe` 和 JDK 清单内的官方工具；额外或校验不符的 EXE 会报错。
 开发机如果不是目标 Windows，不要对最终 Windows libs 添加 `--check-runtime` 并期待通过。
 
 仅将 **usb_dist 整个目录** 复制到机房本地可写目录，保留 models、libs、runtime 的相对位置；
