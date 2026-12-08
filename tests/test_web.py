@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "usb_dist"))
-from web_server import ChatStore, MAX_BODY, create_server, examples, prepare_task
+from web_server import ChatStore, MAX_BODY, create_server, legacy_examples, prepare_task
 
 FAKE_WORKER = '''
 import json, sys, time
@@ -25,15 +25,15 @@ if "slow" in message:
 if "crash" in message:
     raise SystemExit(7)
 with (job / "events.jsonl").open("w", encoding="utf-8") as output:
-    for event in [{"kind":"status","text":"首次生成"}, {"kind":"token","text":"public class Answer {}"}]:
+    for event in [{"kind":"status","text":"正在回答"}, {"kind":"token","text":"这是一段通用回答。"}]:
         output.write(json.dumps(event, ensure_ascii=False) + "\\n")
-(job / "response.json").write_text(json.dumps({"status":"compiled_only", "files":{"Answer.java":"public class Answer {}"}, "tests":{}, "seconds":0.1}), encoding="utf-8")
+(job / "response.json").write_text(json.dumps({"status":"completed", "answer":"这是一段通用回答。", "seconds":0.1}), encoding="utf-8")
 '''
 
 
 class ChatPreparationTests(unittest.TestCase):
     def test_examples_preserve_tests_and_select_three_modes(self):
-        for mode, example in examples().items():
+        for mode, example in legacy_examples().items():
             with self.subTest(mode=mode):
                 task = prepare_task(example["message"], example=example)
                 self.assertEqual(task.mode, mode)
@@ -97,14 +97,16 @@ class ChatStoreTests(StoreFixture):
         job = self.store.submit({"message":"实现 Answer"})
         self.finish()
         result = self.store.detail(job["id"])
-        self.assertEqual(result["status"], "compiled_only")
+        self.assertEqual(result["status"], "completed")
         self.assertEqual(result["cursor"], 2)
-        self.assertIn("Answer.java", result["result"]["files"])
+        self.assertEqual("这是一段通用回答。", result["result"]["answer"])
         self.assertEqual(self.store.detail(job["id"], 1)["events"][0]["kind"], "token")
         next_job = self.store.submit({"message":"增加一个方法", "conversation_id":job["conversation_id"]})
         self.finish()
         request = json.loads((self.store.root / next_job["id"] / "request.json").read_text(encoding="utf-8"))
-        self.assertIn("Answer.java", request["task"]["sources"])
+        self.assertEqual(request["kind"], "chat")
+        self.assertNotIn("task", request)
+        self.assertEqual(request["history"], [{"user":"实现 Answer", "assistant":"这是一段通用回答。"}])
         self.assertEqual(len(self.store.conversations()), 1)
 
     def test_busy_job_is_rejected_and_cancelled_worker_is_reaped(self):
@@ -146,10 +148,11 @@ class ChatStoreTests(StoreFixture):
             self.store.detail("../config.json")
 
     def test_edited_example_does_not_silently_attach_tests(self):
-        job = self.store.submit({"message":"做一个不同的练习", "example":"fill"})
+        job = self.store.submit({"message":"做一个不同的练习", "example":"learn"})
         self.finish()
         request = json.loads((self.store.root/job["id"]/"request.json").read_text(encoding="utf-8"))
-        self.assertEqual(request["task"]["tests"], {})
+        self.assertNotIn("task", request)
+        self.assertIsNone(request["example"])
 
 
 class ChatHTTPTests(StoreFixture):
@@ -212,7 +215,7 @@ class ChatHTTPTests(StoreFixture):
         job = json.loads(body)
         self.finish()
         status, _, body = self.request("/api/jobs/"+job["id"])
-        self.assertEqual(json.loads(body)["status"], "compiled_only")
+        self.assertEqual(json.loads(body)["status"], "completed")
         status, _, body = self.request("/api/conversations/"+job["conversation_id"])
         self.assertEqual(len(json.loads(body)["jobs"]), 1)
 

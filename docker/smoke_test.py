@@ -63,13 +63,13 @@ def main():
         assert api("/api/conversations/"+"a"*24)["jobs"] == []
         if not args.skip_generation:
             assert next(m for m in state["models"] if m["id"] == "fallback")["available"]
-            job = api("/api/chat", {"message":state["examples"]["fill"]["message"],"example":"fill","model":"fallback","mode":"fill"})
+            job = api("/api/chat", {"message":"法国首都是哪座城市？只回答中文城市名。", "model":"fallback"})
             deadline = time.monotonic()+900
             while time.monotonic() < deadline:
                 detail = api("/api/jobs/"+job["id"])
                 if detail["status"] not in ("queued","running"):
-                    assert detail["status"] == "passed", detail
-                    assert "BankAccount.java" in detail["result"]["files"]
+                    assert detail["status"] == "completed", detail
+                    assert "巴黎" in detail["result"]["answer"]
                     print(json.dumps({"real_model_status":detail["status"],"result":detail["result"]},ensure_ascii=False),flush=True)
                     break
                 time.sleep(2)

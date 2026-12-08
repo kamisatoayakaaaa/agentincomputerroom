@@ -13,14 +13,13 @@ from dataclasses import asdict
 
 from src.main import LLMEngine, OfflineJavaAgent, Task, load_config
 from src.java_runner import JavaRunner
+from src.chat import answer
 
 
 def run_worker(bundle, job_dir):
     request = json.loads((job_dir / "request.json").read_text(encoding="utf-8"))
     config = load_config(bundle / "config.json")
     engine = LLMEngine(bundle, config)
-    runner = JavaRunner.from_config(bundle / "config.json")
-    task = Task(**request["task"])
     started = time.monotonic()
     with (job_dir / "events.jsonl").open("w", encoding="utf-8", buffering=1) as events:
         def emit(kind, text):
@@ -33,6 +32,16 @@ def run_worker(bundle, job_dir):
         result = {"status": "error", "files": {}, "diagnostics": "", "seconds": 0}
         try:
             engine.switch_model(request["model"])
+            if request.get("kind") == "chat":
+                omitted = request.get("history_omitted", 0)
+                if omitted:
+                    status("本轮最多带入最近 20 轮；更早的完整记录仍保存在本机。")
+                result = answer(engine, request["message"], request.get("history", []),
+                                on_token=lambda value: emit("token", value), on_status=status)
+                result["history_turns_dropped"] += omitted
+                return 0
+            runner = JavaRunner.from_config(bundle / "config.json")
+            task = Task(**request["task"])
             agent = OfflineJavaAgent(engine, runner, job_dir / "tasks", max_retries=config["max_retries"],
                                      max_java_files=config["max_java_files"])
             outcome = agent.run(task, on_token=lambda value: emit("token", value), on_status=status)

@@ -65,6 +65,9 @@ def run_worker(bundle, model_name, report_path):
     from src.java_runner import JavaRunner
     from src.llm_engine import LLMEngine
     config = load_config(bundle / "config.json")
+    if config.get("chat_template") == "qwen3.5":
+        from src.chat_acceptance import run_general_worker
+        return run_general_worker(bundle, model_name, report_path)
     config["java"]["auto_run_main"] = True
     runner = JavaRunner.from_config(bundle / "config.json")
     engine = LLMEngine(bundle, config)
@@ -102,7 +105,7 @@ def run_worker(bundle, model_name, report_path):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="离线机房部署验收：完整性、DLL/AVX2、真实模型、三种模式与 Java 断言")
+    parser = argparse.ArgumentParser(description="离线验收：完整性、DLL/AVX2、真实通用模型与多轮对话")
     parser.add_argument("--bundle", type=Path, default=BASE)
     parser.add_argument("--model", choices=("fallback", "primary", "all"), default="fallback")
     parser.add_argument("--development", action="store_true", help="开发机测试，结果不算 Windows 部署验收")
@@ -160,6 +163,7 @@ def main(argv=None):
             report["models"].append(result)
             print("模型 {}: {}".format(model, "PASS" if result["ok"] else "FAIL"), flush=True)
         report["ok"] = bool(report["models"]) and all(model["ok"] for model in report["models"])
+        report["quality_ok"] = report["ok"] and all(model.get("quality_ok", model["ok"]) for model in report["models"])
         report["windows_accepted"] = report["ok"] and not args.development
     path = report_dir / "acceptance.json"
     path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -169,7 +173,9 @@ def main(argv=None):
     elif args.development:
         print("开发机真实模型测试通过；Windows 机房验收仍待执行。")
     else:
-        print("所选模型的 Windows 部署验收通过。")
+        print("所选模型的 Windows 加载与运行验收通过。")
+    if report["ok"] and not report.get("quality_ok", True):
+        print("部分回答未通过内容检查；失败样例保留在记录中，运行成功不代表回答正确。")
     return 0 if report["ok"] else 1
 
 

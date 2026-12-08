@@ -115,9 +115,9 @@ def gui_check(bundle, python, env):
             state = json.loads(request("/api/state", token=token)[1])
             assert state["jdk_available"], state
             assert all(model["available"] for model in state["models"]), state
-            message = state["examples"]["fill"]["message"]
+            message = "请记住我的项目代号是青竹47，只回复：已记住。"
             status, data = request("/api/chat", token=token,
-                                   payload={"message": message, "model": "fallback", "example": "fill"})
+                                   payload={"message": message, "model": "fallback"})
             assert status == 202, data
             job = json.loads(data)
             deadline = time.monotonic() + 900
@@ -129,10 +129,27 @@ def gui_check(bundle, python, env):
                     raise TimeoutError("GUI model task timed out")
                 time.sleep(1)
             write_json(OUT / "portable-gui.json", detail)
-            assert detail["status"] == "passed", detail
-            assert "BankAccount.java" in detail["result"]["files"], detail
+            assert detail["status"] == "completed", detail
+            first_detail = detail
+            status, data = request("/api/chat", token=token,
+                                   payload={"message": "我的项目代号是什么？只回答代号。", "model": "fallback",
+                                            "conversation_id": job["conversation_id"]})
+            assert status == 202, data
+            job = json.loads(data)
+            deadline = time.monotonic() + 300
+            while True:
+                detail = json.loads(request("/api/jobs/" + job["id"], token=token)[1])
+                if detail["status"] != "running":
+                    break
+                if time.monotonic() > deadline:
+                    raise TimeoutError("GUI follow-up timed out")
+                time.sleep(1)
+            assert detail["status"] == "completed" and "青竹47" in re.sub(r"\s+", "", detail["result"]["answer"]), detail
+            assert not list((bundle / "workspace/chat").rglob("*.java"))
+            write_json(OUT / "portable-gui.json", {"first": first_detail, "followup": detail})
             return {"ok": True, "jdk_available": state["jdk_available"], "both_models_available": True,
-                    "job_status": detail["status"], "files": sorted(detail["result"]["files"])}
+                    "job_status": detail["status"], "followup_answer": detail["result"]["answer"],
+                    "general_chat_without_generated_java_files": True}
         finally:
             if job and token:
                 try:
@@ -148,21 +165,25 @@ def main():
     env = dict(os.environ)
     for name in ("JAVA_HOME", "JDK_HOME", "PYTHONHOME", "PYTHONPATH", "LLAMA_CPP_LIB_PATH", "MTMD_CPP_LIB"):
         env.pop(name, None)
-    env["PATH"] = str(Path(env["SystemRoot"]) / "System32")
+    system_root = Path(os.environ["SystemRoot"])
+    env["PATH"] = str(system_root / "System32")
     python = [str(bundle / "runtime/python311/python.exe"), "-B", "-X", "utf8", "-I", "-S"]
-    run_logged([str(Path(env["SystemRoot"]) / "System32/cmd.exe"), "/d", "/c", str(bundle / "run.bat"), "--help"],
+    run_logged([str(system_root / "System32/cmd.exe"), "/d", "/c", str(bundle / "run.bat"), "--help"],
                "portable-run-bat.log", env=env, cwd=bundle.parent, timeout=30)
     run_logged(python + [str(bundle / "check_env.py")], "portable-environment.log", env=env, cwd=bundle.parent, timeout=30)
     run_logged(python + [str(bundle / "acceptance.py"), "--model", "all", "--report-dir", str(OUT / "acceptance"),
                          "--timeout", "900"], "portable-models.log", env=env, cwd=bundle.parent, timeout=1900)
     report = json.loads((OUT / "acceptance/acceptance.json").read_text(encoding="utf-8"))
     assert report["windows_accepted"] and report["ok"], report
+    assert next(model for model in report["models"] if model["model"] == "primary")["quality_ok"], report
     gui = gui_check(bundle, python, env)
-    result = {"ok": True, "scope": "Windows CI, not the physical classroom computer",
+    result = {"ok": True, "scope": "Windows CI, not the physical classroom computer", "source_commit": os.environ.get("GITHUB_SHA"),
               "wheel_sha256": proof["wheel_sha256"], "python": report["python"], "os": report["os"],
               "relocated_to_unicode_path": True, "machine_java_python_removed_from_path": True,
               "portable_batch_launcher": True, "gui": gui,
-              "models": [{"model": m["model"], "ok": m["ok"], "cases": m["cases"]} for m in report["models"]],
+              "models": [{"model": m["model"], "ok": m["ok"], "quality_ok": m["quality_ok"], "cases": m["cases"]} for m in report["models"]],
+              "application_files": {p.relative_to(bundle).as_posix(): sha256_file(p) for p in bundle.rglob("*")
+                                    if p.is_file() and p.relative_to(bundle).parts[0] in ("src", "web") and p.suffix != ".pyc"},
               "components": {p.name: {"size": p.stat().st_size, "sha256": sha256_file(p)} for p in OUT.glob("validated-*.zip")}}
     write_json(OUT / "windows-portable.json", result)
     print(json.dumps(result, ensure_ascii=False), flush=True)

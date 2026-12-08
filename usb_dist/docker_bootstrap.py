@@ -1,4 +1,4 @@
-"""Prepare a local Docker runtime and start the offline Java chatbot.
+"""Prepare a local Docker runtime and start the offline general chatbot.
 
 This optional, online setup path is separate from run.bat. It never elevates,
 enables Windows features, accepts a licence, or reboots on the user's behalf.
@@ -261,7 +261,7 @@ def resources(status, model):
         raise SetupError("发布镜像需要本机 Linux amd64 引擎；Windows 请切换到 Linux containers。ARM 暂不作为此包的目标。")
     memory = min((6 if model == "primary" else 4) * GIB, int(status.memory * 0.9))
     if memory < (5 if model == "primary" else 3) * GIB:
-        raise SetupError("Docker 虚拟机可用内存不足。请选择 1.5B 或在 Docker/WSL 设置中分配更多内存。")
+        raise SetupError("Docker 虚拟机可用内存不足。请选择 2B 或在 Docker/WSL 设置中分配更多内存。")
     return memory
 
 
@@ -330,7 +330,7 @@ def start_container(args, status, manifest, memory):
             raise SetupError("容器未能保持运行：\n" + logs)
         try:
             with urllib.request.urlopen(url, timeout=2) as response:
-                if response.status == 200 and response.headers.get("Server", "").startswith("JavaChat/"):
+                if response.status == 200 and response.headers.get("Server", "").startswith(("LocalChat/", "JavaChat/")):
                     print("Agent 已就绪：" + url, flush=True)
                     if not args.no_browser:
                         webbrowser.open(url)

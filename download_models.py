@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build-time only: download revision-pinned official Qwen GGUFs and verify SHA-256."""
+"""Build-time only: pinned Qwen general models, with verified GGUF quantizations."""
 
 import argparse
 import hashlib
@@ -11,7 +11,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parent
-MODELS = {
+LEGACY_MODELS = {
     "fallback": {
         "repo": "Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF",
         "revision": "f86cb2c1fa58255f8052cc32aeede1b7482d4361",
@@ -25,6 +25,23 @@ MODELS = {
         "filename": "qwen2.5-coder-3b-instruct-q4_k_m.gguf",
         "size": 2104932800,
         "sha256": "724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7",
+    },
+}
+
+MODELS = {
+    "fallback": {
+        "repo": "unsloth/Qwen3.5-2B-GGUF",
+        "revision": "f6d5376be1edb4d416d56da11e5397a961aca8ae",
+        "filename": "Qwen3.5-2B-Q4_K_M.gguf", "size": 1280835840,
+        "sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+        "base_repo": "Qwen/Qwen3.5-2B", "base_revision": "15852e8c16360a2fea060d615a32b45270f8a8fc",
+    },
+    "primary": {
+        "repo": "ggml-org/Qwen3.5-4B-GGUF",
+        "revision": "8d43d974efc48399cb58957ad49c8b26bf5a109c",
+        "filename": "Qwen3.5-4B-Q4_K_M.gguf", "size": 3032091584,
+        "sha256": "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14",
+        "base_repo": "Qwen/Qwen3.5-4B", "base_revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
     },
 }
 
@@ -92,25 +109,29 @@ def download_verified(url, destination, expected_sha256=None, expected_size=None
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="下载官方 Qwen2.5-Coder Q4_K_M；仅在联网打包机运行")
+    parser = argparse.ArgumentParser(description="下载 Qwen3.5 通用模型 Q4_K_M；仅在联网准备机运行")
     parser.add_argument("--model", choices=["primary", "fallback", "all"], default="all")
+    parser.add_argument("--profile", choices=["general", "legacy-java"], default="general")
     parser.add_argument("--output", type=Path, default=ROOT / "usb_dist/models")
     args = parser.parse_args(argv)
     args.output.mkdir(parents=True, exist_ok=True)
     manifest_path = args.output / "manifest.json"
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {"schema_version": 1, "models": {}}
-    for name in MODELS if args.model == "all" else [args.model]:
-        spec = MODELS[name]
+    selected = MODELS if args.profile == "general" else LEGACY_MODELS
+    for name in selected if args.model == "all" else [args.model]:
+        spec = selected[name]
         prefix = "https://huggingface.co/{}/resolve/{}/".format(spec["repo"], spec["revision"])
         download_verified(prefix + spec["filename"] + "?download=true", args.output / spec["filename"], spec["sha256"], spec["size"])
         with (args.output / spec["filename"]).open("rb") as stream:
             if stream.read(4) != b"GGUF":
                 raise ValueError("模型头不是 GGUF")
         documents = {}
-        for upstream, suffix in (("LICENSE", "LICENSE.txt"), ("README.md", "MODEL_CARD.md")):
-            filename = name + "." + suffix
-            path = download_verified(prefix + upstream, args.output / filename)
-            documents[filename] = {"sha256": sha256_file(path), "size": path.stat().st_size}
+        base_prefix = "https://huggingface.co/{}/resolve/{}/".format(spec.get("base_repo", spec["repo"]), spec.get("base_revision", spec["revision"]))
+        for url, suffix in ((base_prefix + "LICENSE", "LICENSE.txt"), (base_prefix + "README.md", "MODEL_CARD.md"),
+                            (prefix + "README.md", "QUANTIZATION.md")):
+            filename = Path(spec["filename"]).stem + "." + suffix
+            path = download_verified(url, args.output / filename)
+            documents[filename] = {"sha256": sha256_file(path), "size": path.stat().st_size, "source": url}
         manifest["models"][name] = dict(spec, source=prefix + spec["filename"], documents=documents)
         temporary = manifest_path.with_suffix(".json.tmp")
         temporary.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

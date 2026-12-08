@@ -1,6 +1,6 @@
 """Lazy CPU-only GGUF inference from bundle-local llama-cpp-python.
 
-Only Qwen2.5-Coder-Instruct's ChatML format is supported. A factory can be
+Qwen3.5 text-only/non-thinking and legacy ChatML are supported. A factory can be
 injected by tests; importing this module never imports llama_cpp or a model.
 """
 
@@ -34,6 +34,7 @@ class Generation:
     finish_reason: str = "stop"
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    history_turns_dropped: int = 0
 
 
 def _integer(config, key, default, minimum=1, maximum=None):
@@ -55,6 +56,17 @@ class LLMEngine:
         self.temperature = config.get("temperature", 0.1)
         if isinstance(self.temperature, bool) or not isinstance(self.temperature, (int, float)) or not math.isfinite(self.temperature) or not 0 <= self.temperature <= 2:
             raise ValueError("temperature 必须在 0–2 之间")
+        self.chat_template = config.get("chat_template", "chatml")
+        if self.chat_template not in ("chatml", "qwen3.5"):
+            raise ValueError("chat_template 必须是 chatml 或 qwen3.5")
+        self.sampling = {"top_p": config.get("top_p", 0.95), "min_p": config.get("min_p", 0.05),
+                         "repeat_penalty": config.get("repeat_penalty", 1.1),
+                         "presence_penalty": config.get("presence_penalty", 0.0)}
+        for key, value in self.sampling.items():
+            upper = 1 if key in ("top_p", "min_p") else 2
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 <= value <= upper:
+                raise ValueError(key + " 参数无效")
+        self.sampling["top_k"] = _integer(config, "top_k", 40, 0)
         if config.get("n_gpu_layers", 0) != 0:
             raise ValueError("此项目只支持 CPU 推理，n_gpu_layers 必须为 0")
         self.primary = config.get("model_path", "models/qwen2.5-coder-3b-instruct-q4_k_m.gguf")
@@ -79,7 +91,7 @@ class LLMEngine:
             raise ModelError("模型必须是 .gguf 文件")
         if require_file:
             if not path.is_file():
-                raise ModelError("本地模型不存在: {}。请放入 GGUF，或选择 fallback / 1.5B。".format(path))
+                raise ModelError("本地模型不存在: {}。请放入 GGUF，或选择已下载的模型。".format(path))
             with path.open("rb") as stream:
                 if stream.read(4) != b"GGUF":
                     raise ModelError("文件缺少 GGUF 标识，请检查下载是否完整: " + str(path))
@@ -91,7 +103,10 @@ class LLMEngine:
                       and self.models_dir in path.resolve().parents)
 
     def switch_model(self, selection: str) -> Path:
-        value = {"primary": self.primary, "3b": self.primary, "fallback": self.fallback, "1.5b": self.fallback}.get(selection.lower(), selection)
+        aliases = {"primary": self.primary, "fallback": self.fallback}
+        aliases.update({"4b": self.primary, "2b": self.fallback} if self.chat_template == "qwen3.5"
+                       else {"3b": self.primary, "1.5b": self.fallback})
+        value = aliases.get(selection.lower(), selection)
         path = self._model_path(value)
         if path != self.model_path:
             # Release the old model BEFORE loading the next on 8 GB machines.
@@ -134,21 +149,33 @@ class LLMEngine:
             details = str(exc).lower()
             if any(code in details for code in ("0xc000001d", "-1073741795", "3221225501")):
                 raise ModelError("本地推理库触发 CPU 非法指令 (0xC000001D)。请使用与此 CPU 匹配的 AVX2 兼容依赖修复包；只重装 Python 无法修复此问题。原始错误: " + str(exc)) from exc
-            raise ModelError("本地模型加载失败: {}。请检查 DLL/PYD 与 Python 版本；内存不足时切换 1.5B 或降低 n_ctx。".format(exc)) from exc
+            raise ModelError("本地模型加载失败: {}。请检查 DLL/PYD 与 Python 版本；内存不足时切换较小模型或降低 n_ctx。".format(exc)) from exc
         return self._model
 
-    def generate(self, messages: List[Dict[str, str]], *, on_token: Optional[Callable[[str], None]] = None) -> Generation:
+    def generate(self, messages: List[Dict[str, str]], *, on_token: Optional[Callable[[str], None]] = None,
+                 fit_history=False, on_context_trim=None) -> Generation:
         model = self._ensure_loaded()
         stream = None
         try:
             # Passing the same token list to completion avoids a second,
             # different template/tokenization path and silent input truncation.
-            tokens = model.tokenize(render_chatml(messages).encode("utf-8"), add_bos=False, special=True)
+            kept, dropped = list(messages), 0
+            while True:
+                tokens = model.tokenize(render_chatml(kept, template=self.chat_template).encode("utf-8"), add_bos=False, special=True)
+                if not fit_history or self.n_ctx - len(tokens) - 8 >= self.max_tokens or len(kept) < 4:
+                    break
+                if [m["role"] for m in kept[:3]] != ["system", "user", "assistant"]:
+                    raise ModelError("无法安全缩减非成对的对话历史。")
+                del kept[1:3]
+                dropped += 1
+            if dropped and on_context_trim:
+                on_context_trim(dropped)
             budget = min(self.max_tokens, self.n_ctx - len(tokens) - 8)
             if budget < min(256, self.max_tokens):
-                raise ContextWindowError("题目、源码和测试占 {} tokens，n_ctx={}，剩余输出空间不足。请缩短输入或调整 n_ctx；源码未被截断。".format(len(tokens), self.n_ctx))
+                raise ContextWindowError("当前输入占 {} tokens，n_ctx={}，剩余输出空间不足。请缩短输入或调整 n_ctx；本轮输入未被截断。".format(len(tokens), self.n_ctx))
             stream = model.create_completion(prompt=tokens, max_tokens=budget, temperature=self.temperature,
-                                             seed=self.seed, stop=["<|im_end|>", "<|endoftext|>", "<|im_start|>"], stream=True)
+                                             seed=self.seed, stop=["<|im_end|>", "<|endoftext|>", "<|im_start|>"], stream=True,
+                                             **self.sampling)
             parts = []
             finish = "stop"
             for chunk in stream:
@@ -162,7 +189,7 @@ class LLMEngine:
                     finish = choice["finish_reason"]
             text = "".join(parts)
             completion_tokens = len(model.tokenize(text.encode("utf-8"), add_bos=False, special=True)) if text else 0
-            return Generation(text, finish, len(tokens), completion_tokens)
+            return Generation(text, finish, len(tokens), completion_tokens, dropped)
         except ModelError:
             raise
         except Exception as exc:

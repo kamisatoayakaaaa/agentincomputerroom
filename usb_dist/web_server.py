@@ -25,6 +25,7 @@ from urllib.parse import parse_qs, urlsplit
 from src.extractor import ExtractionError, extract_java_files
 from src.main import OfflineJavaAgent, Task, load_config
 from src.java_runner import JavaRunner, resolve_jdk_tool
+from src.prompts import build_chat_messages
 
 MAX_BODY = 128 * 1024
 ID = re.compile(r"^[0-9a-f]{24}$")
@@ -47,13 +48,21 @@ def read_json(path, default=None):
         return default
 
 
-def examples():
+def legacy_examples():
     from acceptance import acceptance_tasks
     labels = {"fill": "补全一段代码", "generate": "生成 OOP 程序", "repair": "修复编译错误"}
     return {name: {"label": labels[name], "message": task.requirement + (
         "\n\n" + "\n\n".join("```java\n// File: " + filename + "\n" + code.rstrip() + "\n```"
                                for filename, code in task.sources.items()) if task.sources else ""),
         "task": asdict(task)} for name, task, _ in acceptance_tasks()}
+
+
+def examples():
+    return {
+        "learn": {"label": "理解一个概念", "message": "用日常生活中的例子解释什么是概率，并给出一个简单计算和答案。"},
+        "write": {"label": "润色与翻译", "message": "把这句话改成礼貌的英文邮件，包含主题和正文：老师您好，我想预约周三下午讨论课程项目，请问您方便吗？"},
+        "code": {"label": "写一段程序", "message": "用 Python 写一个函数，去除列表中的重复元素并保持原来的顺序，给出完整代码、示例和预期输出。"},
+    }
 
 
 def prepare_task(message, mode="auto", previous=None, example=None):
@@ -223,7 +232,8 @@ class ChatStore:
     def submit(self, payload):
         if not isinstance(payload, dict):
             raise ValueError("请求必须是 JSON 对象。")
-        message, model, mode = payload.get("message"), payload.get("model", "fallback"), payload.get("mode", "auto")
+        message, model = payload.get("message"), payload.get("model", self.config.get("default_model", "fallback"))
+        build_chat_messages(message)  # Validate before creating any task files.
         if model not in ("primary", "fallback"):
             raise ValueError("请选择本地模型。")
         model_key = "model_path" if model == "primary" else "fallback_model_path"
@@ -238,27 +248,34 @@ class ChatStore:
         with self.lock:
             if self.active:
                 raise RuntimeError("已有任务正在运行，请完成或停止后再发送。")
-            previous, title = None, None
+            title = None
             history = [job for job in self.history() if job["conversation_id"] == cid] if cid else []
             if cid and not history:
                 raise ValueError("对话不存在，请新建对话。")
             if history:
-                last = self.detail(history[0]["id"])
-                previous = last.get("result") or {}
-                previous = dict(previous, requirement=last.get("message", ""))
                 title = history[-1]["title"]
+            pairs = []
+            for old in reversed(history):
+                detail = self.detail(old["id"])
+                result = detail.get("result") or {}
+                if detail["status"] not in ("completed", "truncated", "passed", "compiled_only"):
+                    continue
+                answer = result.get("answer") or "\n\n".join("```java\n// File: {}\n{}\n```".format(name, code)
+                                                          for name, code in result.get("files", {}).items())
+                if answer and detail.get("message"):
+                    pairs.append({"user": detail["message"], "assistant": answer})
             example = self.catalog.get(payload.get("example"))
-            # Tests attach only to the exact built-in exercise; edited prompts are ordinary chat tasks.
             if example and message != example["message"]:
                 example = None
-            task = prepare_task(message, mode, previous, example)
             job_id, cid = secrets.token_hex(12), cid or secrets.token_hex(12)
             path = self.root / job_id
             path.mkdir()
             title = title or re.sub(r"\s+", " ", message.strip()).replace("```", "")[:36]
             job = {"id": job_id, "conversation_id": cid, "title": title, "created": time.time(),
-                   "model": model, "mode": task.mode, "status": "running"}
-            write_json(path / "request.json", {"message": message, "model": model, "task": asdict(task),
+                   "model": model, "model_label": self.config.get("model_labels", {}).get(model, model),
+                   "mode": "chat", "status": "running"}
+            write_json(path / "request.json", {"kind": "chat", "message": message, "model": model,
+                                              "history": pairs[-20:], "history_omitted": max(0, len(pairs) - 20),
                                               "example": payload.get("example") if example else None})
             write_json(path / "job.json", job)
             self.active = job_id
@@ -294,7 +311,10 @@ class ChatStore:
                 response = read_json(path / "response.json")
                 if job.get("status") != "cancelled":
                     if error or timed_out or returncode != 0 or not response:
-                        job.update(status="error", error=error or ("任务超过时间限制，请使用 1.5B 或缩短题目。" if timed_out else "模型进程异常退出，请检查本地依赖与可用内存。"))
+                        native_error = "模型进程异常退出，请检查本地依赖与可用内存。"
+                        if returncode is not None and returncode & 0xffffffff == 0xc000001d:
+                            native_error = "推理库触发 CPU 非法指令 (0xC000001D)，请使用随完整包提供的 AVX2 兼容依赖。"
+                        job.update(status="error", error=error or ("任务超过时间限制，请切换较小模型或缩短问题。" if timed_out else native_error))
                     else:
                         job["status"] = response["status"]
                 job["finished"] = time.time()
@@ -324,7 +344,7 @@ class ChatStore:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "JavaChat/0.5"
+    server_version = "LocalChat/0.6"
 
     def log_message(self, *_):
         pass
@@ -371,12 +391,14 @@ class Handler(BaseHTTPRequestHandler):
                     content = content.replace(b"__SESSION_TOKEN__", store.token.encode("ascii"))
                 self.respond(200, content, mime)
             elif url.path == "/api/state":
-                models = [{"id": name, "label": label, "available": (store.bundle / store.config[key]).is_file()}
-                          for name, label, key in (("fallback", "Qwen 1.5B", "fallback_model_path"), ("primary", "Qwen 3B", "model_path"))]
+                models = [{"id": name, "label": store.config.get("model_labels", {}).get(name, label),
+                           "available": (store.bundle / store.config[key]).is_file()}
+                          for name, label, key in (("fallback", "轻量模型", "fallback_model_path"), ("primary", "较大模型", "model_path"))]
                 self.respond(200, {"version": (BASE / "VERSION").read_text().strip(), "models": models,
                                    "conversations": store.conversations(), "active_job": store.active,
                                    "examples": {key: {"label": item["label"], "message": item["message"]} for key, item in store.catalog.items()},
-                                   "threads": store.config["n_threads"], "jdk_available": bool(store.jdk_available())})
+                                   "threads": store.config["n_threads"], "default_model": store.config.get("default_model", "fallback"),
+                                   "jdk_available": bool(store.jdk_available())})
             elif url.path.startswith("/api/conversations/"):
                 cid = url.path.rsplit("/", 1)[-1]
                 if not ID.fullmatch(cid):

@@ -1,6 +1,29 @@
-"""Compact, stateless prompts for Qwen2.5-Coder-Instruct. No function calling."""
+"""General offline chat, plus the optional legacy Java compiler workflow."""
 
 from typing import Dict, List, Mapping
+
+CHAT_SYSTEM_PROMPT = """你是机房 Agent，一个离线运行的通用文字助手。
+帮助用户学习知识、分析问题、写作、翻译、计算，以及使用各种语言编程。
+使用用户要求的语言，默认用中文。直接回答问题，按需要给出解释和完整可复制的代码。
+涉及多个问题或代码空缺时逐项回答。资料不足时说明假设，不编造事实、引用或实时信息。
+你没有联网、文件操作或代码执行工具；不要声称已经搜索、保存文件、编译或运行了程序。
+仅凭对话中的信息和已有知识回答。严格遵守用户指定的语言、长度和输出格式；要求只给答案时不要额外解释。
+用户给出的专有名称、标识符和编号需原样保留。写作时不要添加用户未提供的事实或原因。"""
+
+
+def build_chat_messages(message, history=()):
+    if not isinstance(message, str) or not message.strip() or len(message) > 30000:
+        raise ValueError("请输入问题或文字（最多 30000 字符）。")
+    result = [{"role": "system", "content": CHAT_SYSTEM_PROMPT}]
+    # History is supplied by the server from completed local turns, never by HTTP clients.
+    for pair in history:
+        if not isinstance(pair, dict) or not all(isinstance(pair.get(key), str) and pair[key].strip()
+                                                for key in ("user", "assistant")):
+            raise ValueError("对话历史必须是完整的用户/助手消息对。")
+        result.extend(({"role": "user", "content": pair["user"]},
+                       {"role": "assistant", "content": pair["assistant"]}))
+    result.append({"role": "user", "content": message.strip()})
+    return result
 
 
 MODES = {"fill": "代码填空补全", "generate": "根据需求生成多类 Java 程序", "repair": "修复现有报错代码"}
@@ -46,16 +69,25 @@ def build_messages(mode: str, requirement: str, sources: Mapping[str, str], test
     return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": "\n\n".join(parts)}]
 
 
-def render_chatml(messages: List[Dict[str, str]]) -> str:
-    """Qwen2.5's text-only chat template; no BOS token or tool definitions."""
+def render_chatml(messages: List[Dict[str, str]], *, template="chatml") -> str:
+    """Text-only Qwen template. Qwen3.5 explicitly disables thinking.
+
+    Matches Qwen's published chat_template.jinja for system/user/assistant
+    text history ending in a user turn, with no tools or vision inputs.
+    """
+    if template not in ("chatml", "qwen3.5"):
+        raise ValueError("不支持的聊天模板: " + template)
     rendered = []
     for message in messages:
         role = message["role"]
         if role not in ("system", "user", "assistant"):
             raise ValueError("不支持的消息角色: " + role)
-        content = message["content"]
+        content = message["content"].strip() if template == "qwen3.5" else message["content"]
         # A Java literal or pasted error must not become a conversation delimiter.
-        for token in ("<|im_start|>", "<|im_end|>", "<|endoftext|>"):
+        for token in ("<|im_start|>", "<|im_end|>", "<|endoftext|>", "<|vision_start|>", "<|vision_end|>", "<|image_pad|>", "<|video_pad|>"):
             content = content.replace(token, token.replace("<|", "< |"))
         rendered.append("<|im_start|>" + role + "\n" + content + "<|im_end|>\n")
-    return "".join(rendered) + "<|im_start|>assistant\n"
+    prefix = "<|im_start|>assistant\n"
+    if template == "qwen3.5":
+        prefix += "<think>\n\n</think>\n\n"
+    return "".join(rendered) + prefix

@@ -33,7 +33,7 @@ def main():
         sys.path.insert(0, str(BASE))
         if "--cli" in sys.argv:
             sys.argv.remove("--cli")
-            from src.main import main as run_agent
+            from src.chat_cli import main as run_agent
             return run_agent()
         from web_server import main as run_web
         return run_web()

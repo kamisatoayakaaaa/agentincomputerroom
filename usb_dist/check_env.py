@@ -114,6 +114,7 @@ def main(argv=None) -> int:
     parser.add_argument("--config", type=Path, default=BASE_DIR / "config.json")
     parser.add_argument("--timeout", type=float, default=10, help="整体验机时间预算，默认 10 秒")
     parser.add_argument("--skip-llama", action="store_true", help="仅供开发：跳过原生库检查，不代表部署就绪")
+    parser.add_argument("--java", action="store_true", help="额外检查可选 JDK；通用聊天不需要 Java")
     args = parser.parse_args(argv)
     if not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error("--timeout 必须是正数")
@@ -147,7 +148,6 @@ def main(argv=None) -> int:
     else:
         print("[INFO] 物理内存: 可用 {:.2f} GiB / 总计 {:.2f} GiB".format(available / 2**30, total / 2**30))
     try:
-        runner = JavaRunner.from_config(args.config)
         config = json.loads(args.config.read_text(encoding="utf-8-sig"))
         print("[INFO] 配置: {}；n_threads={}；n_ctx={}".format(
             args.config.resolve(), config.get("n_threads"), config.get("n_ctx")))
@@ -155,7 +155,16 @@ def main(argv=None) -> int:
         report(False, "配置", str(exc))
         return 1
 
-    for label, command in (("javac", runner.javac_path), ("java", runner.java_path)):
+    java_commands = []
+    if args.java:
+        try:
+            runner = JavaRunner.from_config(args.config)
+            java_commands = [("javac", runner.javac_path), ("java", runner.java_path)]
+        except (OSError, ValueError) as exc:
+            report(False, "可选 JDK", str(exc))
+    else:
+        print("[INFO] 通用聊天无需 JDK；需要时加 --java 单独检查。")
+    for label, command in java_commands:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             report(False, label, "整体验机时间预算已耗尽")

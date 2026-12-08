@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="agent-token" content="__SESSION_TOKEN__">
   <meta name="color-scheme" content="light">
-  <title>机房 Agent · Java 对话</title>
+  <title>机房 Agent · 离线聊天</title>
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
@@ -13,7 +13,7 @@
 <body>
   <div class="app">
     <aside class="sidebar" id="sidebar" aria-label="对话导航">
-      <a class="brand" href="/" aria-label="机房 Agent 首页"><img src="/icon.svg" alt="" width="31" height="31"><span>机房 Agent<small>JAVA WORKSPACE</small></span></a>
+      <a class="brand" href="/" aria-label="机房 Agent 首页"><img src="/icon.svg" alt="" width="31" height="31"><span>机房 Agent<small>LOCAL COMPANION</small></span></a>
       <button class="new-chat" id="new-chat"><span class="plus">＋</span>新对话<span class="shortcut">⌘ N</span></button>
       <div class="history-heading">最近的对话</div>
       <nav id="history" class="history" aria-label="历史对话"><p class="no-history">你的对话会保留在本机</p></nav>
@@ -21,42 +21,40 @@
     </aside>
     <main class="main">
       <header class="topbar">
-        <div class="topbar-title"><button id="menu" class="icon-button menu" aria-label="展开或收起对话导航">☰</button><span id="chat-title">新的对话</span><span class="language-tag">Java</span></div>
+        <div class="topbar-title"><button id="menu" class="icon-button menu" aria-label="展开或收起对话导航">☰</button><span id="chat-title">新的对话</span></div>
         <div class="topbar-actions"><span class="local-label"><span class="local-dot"></span>离线 · CPU</span><button class="icon-button help" id="help" aria-label="使用说明">?</button></div>
       </header>
       <div class="notice" id="notice" role="alert" hidden></div>
       <section class="chat-scroll" id="chat-scroll" aria-label="对话内容">
         <div class="welcome" id="welcome">
           <div class="welcome-mark" aria-hidden="true"><span>{</span><i></i><span>}</span></div>
-          <h1>从一道 Java 题开始</h1>
-          <p>贴上题目或代码，补全、生成与修复都在对话中完成。</p>
+          <h1>有什么想一起想明白的？</h1>
+          <p>学习、写作、翻译、编程。打开对话，就从这里开始。</p>
           <div class="suggestions" id="suggestions">
-            <button data-example="fill"><span class="suggestion-icon">↳</span><span>补全一段代码<small>BankAccount · 方法实现</small></span><span class="suggestion-arrow">↗</span></button>
-            <button data-example="generate"><span class="suggestion-icon">◇</span><span>生成 OOP 程序<small>继承、抽象类与接口</small></span><span class="suggestion-arrow">↗</span></button>
-            <button data-example="repair"><span class="suggestion-icon">⌁</span><span>修复编译错误<small>让编译器帮忙检查</small></span><span class="suggestion-arrow">↗</span></button>
+            <button data-example="learn"><span class="suggestion-icon">◇</span><span>理解一个概念<small>用生活中的例子讲清楚</small></span><span class="suggestion-arrow">↗</span></button>
+            <button data-example="write"><span class="suggestion-icon">↳</span><span>润色与翻译<small>把想说的话表达得更好</small></span><span class="suggestion-arrow">↗</span></button>
+            <button data-example="code"><span class="suggestion-icon">⌁</span><span>写一段程序<small>完整代码，直接复制</small></span><span class="suggestion-arrow">↗</span></button>
           </div>
         </div>
         <div class="messages" id="messages" aria-live="off"></div>
       </section>
       <footer class="composer-area">
         <div class="composer" id="composer">
-          <div class="example-note" id="example-note" hidden><span>示例附带断言测试</span><button id="clear-example" aria-label="取消示例">×</button></div>
-          <label class="sr-only" for="message">题目或 Java 代码</label>
-          <textarea id="message" rows="2" maxlength="30000" placeholder="输入题目，或粘贴需要补全的 Java 代码…" spellcheck="false"></textarea>
+          <div class="example-note" id="example-note" hidden><span>可以修改这条示例，再发送</span><button id="clear-example" aria-label="取消示例">×</button></div>
+          <label class="sr-only" for="message">发送消息</label>
+          <textarea id="message" rows="2" maxlength="30000" placeholder="问一个问题，或粘贴想一起处理的文字、代码…" spellcheck="false"></textarea>
           <div class="composer-toolbar">
             <div class="composer-options">
-              <label class="model-control"><span class="model-icon" aria-hidden="true">◈</span><span class="sr-only">本地模型</span><select id="model" aria-label="本地模型"><option value="fallback">Qwen 1.5B</option><option value="primary">Qwen 3B</option></select></label>
-              <span class="option-divider"></span>
-              <select id="mode" class="mode-control" aria-label="任务模式"><option value="auto">自动识别</option><option value="fill">代码补全</option><option value="generate">生成程序</option><option value="repair">修复代码</option></select>
+              <label class="model-control"><span class="model-icon" aria-hidden="true">◈</span><span class="sr-only">本地模型</span><select id="model" aria-label="本地模型"><option value="fallback">Qwen3.5 2B</option><option value="primary" selected>Qwen3.5 4B</option></select></label>
             </div>
             <div class="send-wrap"><span id="working-label" class="working-label" role="status"></span><button id="send" class="send" aria-label="发送消息" disabled><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="stop" class="send stop" aria-label="停止生成" hidden><span></span></button></div>
           </div>
         </div>
-        <div class="composer-caption"><span><kbd>Enter</kbd> 发送 · <kbd>Shift + Enter</kbd> 换行</span><span>代码可直接复制 · 最多自动修复 4 次</span></div>
+        <div class="composer-caption"><span><kbd>Enter</kbd> 发送 · <kbd>Shift + Enter</kbd> 换行</span><span>回答可能有误，请核对重要信息</span></div>
       </footer>
     </main>
   </div>
-  <dialog id="help-dialog"><button id="close-help" class="dialog-close" aria-label="关闭使用说明">×</button><img src="/icon.svg" alt="" width="36" height="36"><h2>直接聊 Java</h2><p>粘贴题目，或者用三个反引号包住完整代码。也可以点击首页示例开始。</p><ol><li>选择本地模型，发送消息。</li><li>Agent 生成代码，并根据编译错误自动修复。</li><li>在回复里复制代码，继续发消息修改。</li></ol><p class="muted">没有测试入口时只验证编译；“编译通过”不代表题目逻辑一定正确。代码在你的本机运行。</p><button id="help-done" class="primary-button">开始使用</button></dialog>
+  <dialog id="help-dialog"><button id="close-help" class="dialog-close" aria-label="关闭使用说明">×</button><img src="/icon.svg" alt="" width="36" height="36"><h2>一个本地的聊天伙伴</h2><p>直接提问，或粘贴文字、题目、代码。回答会显示在对话中，也可以继续追问。</p><ol><li>默认使用通用 4B；8GB 内存或速度优先时可选 2B。</li><li>发送后等待模型回答，随时可以停止。</li><li>复制整段回答或代码，点“新对话”开始新话题。</li></ol><p class="muted">这是文字聊天，不联网查询，也不自动执行代码。对话保存在本机；上下文空间有限，较早内容可能不带入下一轮。复制整个程序目录可同时带走对话。</p><button id="help-done" class="primary-button">开始使用</button></dialog>
   <div class="toast" id="toast" role="status" hidden></div>
 </body>
 </html>

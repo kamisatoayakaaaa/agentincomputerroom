@@ -40,7 +40,9 @@ from pip._vendor.packaging.version import Version
 
 CPU_INDEX = "https://abetlen.github.io/llama-cpp-python/whl/cpu/llama-cpp-python/"
 PINNED_LLAMA = "0.3.38"
-PINNED_WINDOWS_SHA256 = "8c6a06b7128cd9dff06e9c3d918e6a7a7f95b39554a1bec12e84537df9a4bdf4"
+PINNED_WINDOWS_SHA256 = "9525ca755de5d6cdd1a5694b4d3c7224deeae3c303df8d7470ca7a60e63563f5"
+COMPAT_WHEEL = "llama_cpp_python-0.3.38-py3-none-win_amd64.whl"
+COMPAT_URL = "https://github.com/kamisatoayakaaaa/agentincomputerroom/releases/download/v0.6.0/" + COMPAT_WHEEL
 
 
 def target_info(python_version, platform_tag="win_amd64"):
@@ -289,6 +291,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="跨平台打包 Windows x64 离线 libs，不编译源码，不携带额外 EXE")
     parser.add_argument("--python-version", required=True, help="目标 CPython 主次版本，例如 3.11")
     parser.add_argument("--llama-version", default=PINNED_LLAMA)
+    parser.add_argument("--llama-wheel", type=Path, help="已构建的 AVX2 兼容 wheel；未指定时下载本项目固定的兼容构建")
+    parser.add_argument("--llama-sha256", help="自定义 wheel 的预期 SHA-256；必须与 --llama-wheel 一起使用")
     parser.add_argument("--output", type=Path, default=ROOT / "usb_dist/libs")
     parser.add_argument("--wheelhouse", type=Path, help="独立于 usb_dist 的目标 wheel 缓存")
     parser.add_argument("--offline", action="store_true", help="仅使用已下载 wheels，不联网")
@@ -301,9 +305,19 @@ def main(argv=None):
             wheelhouse.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(prefix=".download-", dir=wheelhouse.parent) as temporary:
                 incoming = Path(temporary)
-                url, filename = find_cpu_wheel(args.llama_version, target)
-                expected = PINNED_WINDOWS_SHA256 if args.llama_version == PINNED_LLAMA else None
-                root_wheel = download_verified(url, incoming / filename, expected)
+                if args.llama_wheel:
+                    if not args.llama_sha256 or not re.fullmatch(r"[0-9a-fA-F]{64}", args.llama_sha256):
+                        raise ValueError("自定义 wheel 需要 --llama-sha256，且必须经过目标 CPU 的实际验证")
+                    if sha256_file(args.llama_wheel) != args.llama_sha256.lower():
+                        raise ValueError("自定义 AVX2 wheel SHA-256 不匹配")
+                    root_wheel = incoming / args.llama_wheel.name
+                    shutil.copyfile(args.llama_wheel, root_wheel)
+                    url = "local-verified-wheel:" + args.llama_wheel.name
+                else:
+                    if args.llama_sha256 or args.llama_version != PINNED_LLAMA:
+                        raise ValueError("自定义版本请提供 --llama-wheel 与 --llama-sha256")
+                    url = COMPAT_URL
+                    root_wheel = download_verified(url, incoming / COMPAT_WHEEL, PINNED_WINDOWS_SHA256)
                 pip_command(["download", "--dest", str(incoming), "--index-url", "https://pypi.org/simple"] + target_flags(target) + [str(root_wheel)])
                 packages = [inspect_wheel(path, target) for path in sorted(incoming.glob("*.whl"))]
                 check_dependencies(packages, target)
@@ -312,7 +326,7 @@ def main(argv=None):
                     old.unlink()
                 for path in incoming.glob("*.whl"):
                     shutil.copy2(path, wheelhouse / path.name)
-                (wheelhouse / "source.json").write_text(json.dumps({"cpu_index": CPU_INDEX, "llama_wheel": url, "target": target}, indent=2) + "\n")
+                (wheelhouse / "source.json").write_text(json.dumps({"cpu_profile": "AVX2, no AVX-512, no native tuning", "llama_wheel": url, "target": target}, indent=2) + "\n")
         manifest = install_wheels(wheelhouse, args.output, target, args.runtime_dll_dir)
         print(json.dumps({"output": str(args.output.resolve()), "target": target, "packages": len(manifest["packages"]),
                           "files": len(manifest["files"]), "removed_entrypoints": manifest["excluded"],
