@@ -21,10 +21,11 @@ Docker 模式把 Python 3.11、JDK 17 和 Linux CPU 推理依赖放在同一个�
 ```console
 run_docker.bat --check
 run_docker.bat
-run_docker.bat --model primary --port 8766
+run_docker.bat --model primary --port 8766 --recreate
 ```
 
-`--check` 只检测，不安装、不启动、不下载。默认使用 2B；4B 请用 `--model primary`，需要更多虚拟机内存。
+`--check` 只检测，不安装、不启动、不下载。默认使用 2B；4B 请用 `--model primary --recreate`，需要更多虚拟机内存。
+容器只挂载所选模型，界面的默认选择与内存配置保持一致；另一模型在容器中显示为未准备。切换时用上述命令重建容器，保留对话卷。直接运行的 `run.bat` 则可以在页面中切换完整包里的两款模型。
 首次下载包括 Docker 安装器（若缺失）、Agent 镜像和约 1.28 GB 的 2B 模型，请在联网准备阶段执行。
 默认缓存目录为 `%LOCALAPPDATA%\agentincomputerroom\docker`，不会把安装器塞进 libs 或修改 Python 的系统 PATH。
 

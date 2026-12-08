@@ -60,6 +60,8 @@ def main():
                 return json.load(response)
         state = api("/api/state")
         assert state["jdk_available"] and state["version"] == version
+        assert state["default_model"] == "fallback"
+        assert not next(m for m in state["models"] if m["id"] == "primary")["available"]
         assert api("/api/conversations/"+"a"*24)["jobs"] == []
         if not args.skip_generation:
             assert next(m for m in state["models"] if m["id"] == "fallback")["available"]

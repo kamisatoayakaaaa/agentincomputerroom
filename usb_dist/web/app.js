@@ -3,6 +3,7 @@
 const $ = id => document.getElementById(id);
 const token = document.querySelector('meta[name="agent-token"]').content;
 let catalog = {}, conversation = null, activeJob = null, selectedExample = null, polling = null, submitting = false;
+let modelInitialized = false;
 const turns = new Map();
 const modeNames = {chat: "本地聊天", fill: "代码补全", generate: "程序生成", repair: "代码修复"};
 document.querySelector(".shortcut").textContent = /Mac/i.test(navigator.platform) ? "⌘ N" : "Ctrl N";
@@ -56,6 +57,10 @@ async function refreshState() {
   const state = await api("/api/state");
   catalog = state.examples; historyList(state.conversations);
   $("version").textContent = "v" + state.version;
+  if (!modelInitialized) {
+    $("model").value = state.default_model;
+    modelInitialized = true;
+  }
   for (const model of state.models) {
     const option = [...$("model").options].find(item => item.value === model.id);
     option.disabled = !model.available; option.textContent = model.label + (model.available ? "" : " · 未准备");

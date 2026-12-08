@@ -178,7 +178,8 @@ class DockerTests(unittest.TestCase):
         self.assertEqual(command[command.index("--network")+1],"agent-test-local")
         mounts=[command[i+1] for i,value in enumerate(command) if value=="--mount"]
         self.assertEqual(len(mounts),3)
-        self.assertTrue(any("target=/app/models,readonly" in m for m in mounts))
+        self.assertTrue(any("target=/app/models/" + boot.MODELS["fallback"]["filename"] + ",readonly" in m for m in mounts))
+        self.assertFalse(any(boot.MODELS["primary"]["filename"] in m for m in mounts))
         self.assertFalse(any("docker.sock" in m for m in mounts))
 
     def test_unowned_container_is_not_replaced(self):

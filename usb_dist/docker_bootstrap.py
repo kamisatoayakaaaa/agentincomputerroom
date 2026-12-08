@@ -286,7 +286,8 @@ def container_command(args, status, manifest, owner, fingerprint, config_path, m
             "--memory", str(memory), "--cpus", str(max(1, min(4, status.cpus))),
             "--tmpfs", "/tmp:rw,nosuid,nodev,size=256m", "--network", args.name + "-local",
             "--publish", "127.0.0.1:{0}:{0}".format(args.port), "--env", "JAVA_AGENT_PORT=" + str(args.port),
-            "--mount", "type=bind,source=" + str((args.bundle / "models").resolve()) + ",target=/app/models,readonly",
+            "--mount", "type=bind,source=" + str((args.bundle / "models" / MODELS[args.model]["filename"]).resolve()) +
+                       ",target=/app/models/" + MODELS[args.model]["filename"] + ",readonly",
             "--mount", "type=bind,source=" + str(config_path.resolve()) + ",target=/app/config.json,readonly",
             "--mount", "type=volume,source=" + args.name + "-workspace,target=/app/workspace", manifest["tag"]]
 
@@ -295,7 +296,7 @@ def start_container(args, status, manifest, memory):
     owner = deployment_owner(args.bundle)
     config = json.loads((args.bundle / "config.json").read_text(encoding="utf-8-sig"))
     config.update(workspace_dir="workspace", model_path="models/" + MODELS["primary"]["filename"],
-                  fallback_model_path="models/" + MODELS["fallback"]["filename"])
+                  fallback_model_path="models/" + MODELS["fallback"]["filename"], default_model=args.model)
     config.setdefault("java", {}).update(javac_path="javac", java_path="java")
     identity = {"config": config, "port": args.port, "content_sha256": manifest["content_sha256"], "memory": memory}
     fingerprint = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
