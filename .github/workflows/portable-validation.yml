@@ -1,8 +1,5 @@
 name: Windows portable acceptance
 on:
-  push:
-    branches: ['codex/cpu-compat-*']
-    paths: ['.github/workflows/portable-validation.yml', '.github/scripts/windows_portable_acceptance.py']
   workflow_dispatch:
     inputs:
       wheel_run_id:

@@ -183,7 +183,9 @@ def main():
               "portable_batch_launcher": True, "gui": gui,
               "models": [{"model": m["model"], "ok": m["ok"], "quality_ok": m["quality_ok"], "cases": m["cases"]} for m in report["models"]],
               "application_files": {p.relative_to(bundle).as_posix(): sha256_file(p) for p in bundle.rglob("*")
-                                    if p.is_file() and p.relative_to(bundle).parts[0] in ("src", "web") and p.suffix != ".pyc"},
+                                    if p.is_file() and p.suffix != ".pyc" and
+                                    (p.relative_to(bundle).parts[0] in ("src", "web") or
+                                     (len(p.relative_to(bundle).parts) == 1 and (p.suffix in (".py", ".bat", ".json") or p.name == "VERSION")))},
               "components": {p.name: {"size": p.stat().st_size, "sha256": sha256_file(p)} for p in OUT.glob("validated-*.zip")}}
     write_json(OUT / "windows-portable.json", result)
     print(json.dumps(result, ensure_ascii=False), flush=True)

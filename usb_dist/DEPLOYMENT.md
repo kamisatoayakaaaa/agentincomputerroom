@@ -1,158 +1,82 @@
-# Windows 11 x64 准备与机房验收
+# Windows 便携准备与验收
 
-本文说明 `run.bat` 的直接运行方式。可选 Docker 自动检测、安装与镜像导入见 [DOCKER.md](DOCKER.md)。
-Docker 路径的权限与 WSL 前置条件单独检查；直接运行方式不需要 Docker。
+目标为 Windows 11 x64、CPython 3.11、AVX2/FMA/F16C CPU，面向八代酷睿 i5、8–16 GB 内存。运行时完全离线，通用聊天不需要系统 Python、Java 或 Docker。完整目录包含用户授权的便携 Python 与 JDK；`libs/` 中不携带额外 EXE，也不携带安装器。
 
-目标为 CPython 3.11 x64、JDK 17、AVX2 CPU。所有联网操作在准备阶段完成，
-机房只复制 `usb_dist/` 并离线运行，默认 GUI 为本地浏览器聊天界面。用户已明确授权便携 Python 和 JDK：
-允许携带 `runtime/python311/python.exe` 及 `runtime/jdk17/` 清单内的官方 JDK 工具，`libs/` 不包含额外 EXE。
+## 已有完整包
 
-## 一、联网准备机
+把整个目录复制到桌面，等待完成后双击 `run.bat`。目录名可以有中文和空格；所有配置路径都相对于程序目录。不要保留指向 U 盘或准备机的 `runtime/python311.path`。完整包优先使用 `runtime/python311/python.exe`。
 
-在项目根目录执行。以下 `python` 是准备机已有的 Python 3.9+（macOS 可改为 `python3`），
-打包脚本还要求该解释器有 pip。它不要求准备机与目标机使用同一种操作系统或 Python 主次版本。
+双击 `check_env.bat` 做基础检查；双击 `validate.bat` 做文件及实际模型检查。后者会创建新的 `acceptance-reports/时间/`，记录原始回答及判定。发布时的 Windows CI 证据保存在 `validation/`，它不是这台物理电脑的实机结果。
+
+## 从源码准备完整目录
+
+以下命令只在有网的准备机运行，需已有 Python 与 pip。目标电脑不运行 pip。
 
 ```console
-python bootstrap_python.py
+python bootstrap_python.py --portable --prepare-only
 python bootstrap_jdk.py
-python build_libs.py --python-version 3.11
+python bootstrap_msvc.py --output .build/msvc-x64 --python-bundle usb_dist
+python build_libs.py --python-version 3.11 --runtime-dll-dir .build/msvc-x64
 python download_models.py --model all
 ```
 
-`bootstrap_python.py` 在 Windows 上先检查已有 3.11 x64，找到则保存解释器路径；找不到时下载
-[Python.org 官方 Windows 嵌入式包](https://www.python.org/downloads/release/python-3119/)，
-校验固定 SHA-256 后解包至 `usb_dist/runtime/python311/`。不运行安装器、不申请管理员权限、
-不写注册表、不修改系统 PATH。删除不需要的 `pythonw.exe`，保留许可证；私有 `._pth` 配置只启用
-解释器标准库、本地 libs 和应用目录，不启用系统 site-packages。
+- Python：从 python.org 下载固定的 3.11.9 Windows x64 嵌入式 ZIP，核对 SHA-256，配置私有 `._pth`，保留许可证。没有管理员权限、PATH 或注册表修改。3.11.9 是这里固定的便携版本，不宣称是最新 Python 安全版本。
+- JDK：从 Eclipse Temurin 官方下载固定 17.0.21.1+2 Windows x64 ZIP，校验后放在 `runtime/jdk17/`，保留完整 legal、NOTICE 和源码 ZIP。它仅服务可选编译功能。
+- Microsoft C++ DLL：从固定且校验过的官方发行文件提取 x64 DLL，不执行安装器，也不把安装器放进运行包。在 Windows 使用系统 `expand.exe`；跨平台准备可以传 `--extracted-dir 已解包目录 --license-file 许可文件`，仍检查固定 DLL 哈希。DLL 同时补入私有 Python 和 `libs/native/`。
+- 推理库：默认下载本项目 Release 的固定 AVX2 兼容 wheel。原始构建见 `.github/workflows/cpu-compat.yml`，不会在机房临时编译 C++。
+- 模型：4B 来自 ggml-org，2B 来自 Unsloth，基础模型及许可来自 Qwen 官方；转换仓库和基础仓库分别固定 commit，校验 GGUF 大小与 LFS SHA-256。`.part` 续传成功并通过校验后才成为最终模型文件。
 
-需要保证可整目录复制时，使用 `python bootstrap_python.py --portable`；在 macOS/Linux 交叉准备时
-使用 `python bootstrap_python.py --portable --prepare-only`，后者不执行 Windows 二进制。
-已有官方 ZIP 可通过 `--archive 路径` 离线配置，仍必须通过同一 SHA-256 校验。
-此脚本需要某个已有 Python 来执行；若准备机连任何 Python 都没有，需要先由准备人员取得解释器。
-
-便携包固定为 **3.11.9**，这是 Python 3.11 最后一个提供常规 Windows 二进制的 bugfix 版本；
-后续 3.11 安全维护版本可能更新。已有更高补丁版本的 3.11 x64 可直接复用，依赖 ABI 同属 cp311。
-不要把“3.11.9 便携包可用”误写为“已安装最新 Python 安全补丁”。
-参见 [Python 嵌入式发行说明](https://docs.python.org/3.11/using/windows.html#the-embeddable-package)。
-
-## 二、依赖打包与重建
-
-便携 JDK 使用官方 [Eclipse Temurin Windows x64 ZIP](https://github.com/adoptium/temurin17-binaries/releases/tag/jdk-17.0.21.1%2B2)，固定版本 **17.0.21.1+2**。`bootstrap_jdk.py` 核对官方 SHA-256、检查 ZIP 路径及原生架构，再完整解包到 `runtime/jdk17/`，保留模块和许可证，不运行安装器。
-已有 ZIP 时可用 `python bootstrap_jdk.py --archive 文件.zip` 离线准备。运行器在 Windows 默认使用该目录的编译器和 JVM，不设置系统 PATH、JAVA_HOME 或注册表；显式配置的 Java 路径优先，没有随包 JDK 时才保留原有系统 Java 用法。Linux Docker 继续使用镜像内的 Linux JDK。
-
-`build_libs.py` 从 [llama-cpp-python 官方 CPU wheel 索引](https://abetlen.github.io/llama-cpp-python/whl/cpu/llama-cpp-python/)
-选择固定版本（默认 0.3.38）的兼容 wheel，再从 PyPI 下载依赖。只接受二进制 wheel，缺少目标 wheel
-时明确失败，不会临时编译 C/C++ 或下载构建工具。
+已有匹配 wheel 时可明确指定它的哈希：
 
 ```console
-python build_libs.py --python-version 3.11
-python build_libs.py --python-version 3.11 --offline
-python build_libs.py --python-version 3.12 --output usb_dist_py312/libs
+python build_libs.py --python-version 3.11 --llama-wheel path/to/llama_cpp_python.whl --llama-sha256 EXPECTED_SHA256 --runtime-dll-dir .build/msvc-x64
+python build_libs.py --python-version 3.11 --offline --wheelhouse .build/cp311-win_amd64/wheels --runtime-dll-dir .build/msvc-x64
 ```
 
-缓存按目标分开放在 `.build/cp311-win_amd64/wheels/`，不放入 U 盘运行目录。
-`requirements.lock` 记录每个 wheel 的固定版本和 SHA-256；`source.json` 记录 CPU wheel 来源。
-`--offline --wheelhouse 路径` 可用已有 wheel 集合重建。请保留这两份记录及原 wheels；
-换 Python 主次版本必须重新打包，不能复用 cp311 的 numpy/MarkupSafe 二进制扩展。
-其他目标版本应使用对应解释器直接运行入口；便携引导脚本专用于 3.11。
+第一行的 wheel 必须保留原文件名，`EXPECTED_SHA256` 替换为经过验证的实际摘要。下载和安装均在临时目录进行，验证失败保留原 libs。检查 wheel 标签、Requires-Python、RECORD、依赖约束、PE 架构以及文件清单；移除不必要的命令入口和 EXE，保留必要 DLL 及许可。换 Python 主次版本应重新指定 `--python-version`，不能混用 cp311 与 cp312 的 PYD；当前发布验收只覆盖 3.11 x64。
 
-构建时逐项检查：
+**维护者发行包使用 `assemble_portable.py` 从成功的 Windows CI 组件组装**，同时核对测试时的应用文件哈希，避免把未测试的库混入包。具体见仓库 `docs/RELEASING.md`。
 
-1. wheel 文件名标签、Requires-Python、METADATA 身份和每项 RECORD 哈希。
-2. 按目标 Windows 环境计算依赖 marker，确认包版本约束形成完整依赖集合。
-3. `pip install --target` 安装到临时目录；删除 EXE、命令入口等不需要的文件。
-4. 保留 `bin/` 内真正的 DLL，检测 PE 为 AMD64 DLL，并计算依赖图。
-5. 生成 `libs/manifest.json`，记录文件大小、SHA-256、包版本、移除项和外部 DLL；
-   校验全部通过后替换旧 libs，失败保留旧目录。
+## 复制前与复制后检查
 
-`libs/bin/llama-common.dll` 是上游 wheel 附带的命令行辅助库，Python 包不加载它。
-清单保留此文件，但原生依赖追踪从 Python 扩展和包内 DLL 出发，未引用的辅助库不会造成
-本应用对 OpenSSL 等无关组件的假需求。
-
-微软 C++ 运行库是单独的机器条件。当前 wheel 的运行依赖中包括 `MSVCP140.dll`、`VCOMP140.DLL`、
-`VCRUNTIME140.dll` 和 `VCRUNTIME140_1.dll`；便携 Python 包含其中的 VCRUNTIME 文件，但不保证另外两项存在。
-机房已有相应 x64 运行库即可；若没有，可在有权分发的前提下从已准备好的官方运行库目录补充 DLL：
+在准备机可执行静态检查，不导入 Windows DLL：
 
 ```console
-python build_libs.py --python-version 3.11 --offline --runtime-dll-dir C:/prepared/msvc-x64
+python usb_dist/verify_bundle.py --models all --report reports/integrity.json
 ```
 
-该参数只复制该目录的 AMD64 DLL 到 `libs/native/` 并纳入清单，不下载或运行 VC 安装器。
-DLL 来源和版本须可靠；具体部署方式参见 [Microsoft 的应用本地运行库部署说明](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files)。
-未在目标机加载成功之前，静态依赖清单通过不等于原生运行环境通过。
-
-## 三、模型文件
-
-下载器固定到 Qwen 官方仓库的 commit，支持 `.part` 续传；校验完整长度和官方 LFS SHA-256 后
-才将文件改成最终 `.gguf` 名称。每款模型同时携带官方许可证和模型说明；失败的 `.part` 不会被推理器加载。
-
-| 选择 | 文件 | 字节数 | 固定 SHA-256 |
-|---|---|---:|---|
-| fallback | qwen2.5-coder-1.5b-instruct-q4_k_m.gguf | 1,117,320,768 | `cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046` |
-| primary | qwen2.5-coder-3b-instruct-q4_k_m.gguf | 2,104,932,800 | `724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7` |
-
-来源：[1.5B 官方仓库](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF)、
-[3B 官方仓库](https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct-GGUF)。
-`models/manifest.json` 记录 commit、来源、模型与文档校验值。可只下载 `--model fallback` 或 `--model primary`。
-若完整 `.part` 的哈希失败，需先移走该损坏 `.part` 再重下；不会自动把损坏文件当成功文件。
-
-## 四、复制前静态校验
-
-在项目根目录执行（不需要加载 Windows DLL）：
+在复制后的 Windows 目录执行：
 
 ```console
-python usb_dist/verify_bundle.py --models all --report reports/bundle-integrity.json
-```
-
-要求 `ok=true`，库文件无丢失/变更/额外文件，模型哈希一致，便携 Python 校验一致，
-EXE 列表只允许用户授权的 `runtime/python311/python.exe` 和 JDK 清单内的官方工具；额外或校验不符的 EXE 会报错。
-开发机如果不是目标 Windows，不要对最终 Windows libs 添加 `--check-runtime` 并期待通过。
-
-仅将 **usb_dist 整个目录** 复制到机房本地可写目录，保留 models、libs、runtime 的相对位置；
-不要把 `.build/`、wheel 缓存或本机 macOS 测试依赖混进去。
-
-## 五、目标 Windows 机验收
-
-下面命令在复制后的 `usb_dist/` 中执行，便携 Python 已准备。使用预装 3.11 时可将
-`runtime\python311\python.exe` 替换为该解释器的绝对路径。
-
-```console
-runtime\python311\python.exe -I -S check_env.py
-runtime\python311\python.exe -I -S verify_bundle.py --check-runtime --models all --report acceptance-reports/integrity.json
-runtime\python311\python.exe -I -S acceptance.py --model all --timeout 900
+runtime\python311\python.exe -B -X utf8 -I -S check_env.py
+runtime\python311\python.exe -B -X utf8 -I -S verify_bundle.py --check-runtime --models all --report acceptance-reports/integrity.json
+runtime\python311\python.exe -B -X utf8 -I -S acceptance.py --model all --timeout 900
 run.bat
 ```
 
-验收记录必须分别确认：
+如果只下载了一款，使用 `--model primary` 或 `--model fallback`，并把完整性检查的 `--models all` 改成同一选择。JDK 版本可用 `check_env.py --java` 单独检查；聊天不依赖这一项。
 
-| 项目 | 通过标准 |
+需要分别确认：
+
+| 项目 | 判定 |
 |---|---|
-| 解释器与 JDK | CPython 3.11 x64 能启动，javac/java 能返回版本并编译执行 Java |
-| 文件完整性 | 所有清单通过，模型和 Python 哈希一致，libs 无额外 EXE |
-| 原生条件 | AVX2 可用，所需 Microsoft C++ DLL 能加载，llama_cpp 能导入 |
-| 1.5B / 3B | 所选模型实际加载，完成填空、OOP 生成、编译报错修复三个用例 |
-| 人工测试 | 每个用例必须编译通过、运行成功并输出固定的 BANK OK / OOP OK / REPAIR OK |
-| 启动入口 | run.bat 打开本机聊天页；能选择模型、粘贴代码、复制回复、继续修改和停止任务；中文路径可用 |
+| 文件完整性 | 库、解释器、JDK、所选模型的清单与哈希一致 |
+| CPU 与原生加载 | AVX2 检查、DLL/PYD 导入、真实模型生成成功 |
+| 回答质量 | 查看每项 `cases[].ok` 和 `quality_ok`，失败不能当作正确答案 |
+| 可复制性 | 换盘符、中文带空格目录、移除系统 Python/Java 路径后仍能启动 |
+| 网页 | 输入中文、模型切换、连续追问、复制文字及代码、停止、刷新历史 |
+| U 盘同步 | 目标位置文件存在，哈希与已验收的源目录一致，等待写入结束再拔盘 |
 
-`acceptance.py` 将模型分别放入子 Python 进程，原生崩溃、超时或失败不会被写成通过；
-默认每个模型总超时 900 秒，可按机器速度调整。每轮源码、模型原始输出、编译诊断和 Java 结果
-保存在 `acceptance-reports/时间/`，最终看 `acceptance.json` 的 `ok`、`windows_accepted` 和各用例字段。
-8 GB/较慢机器可先用 `--model fallback`；该结果只覆盖 1.5B，不代表 3B 已验收。
+`ok` / `windows_accepted` 记录部署与运行状态；`quality_ok` 单独记录样例质量。模型在子进程中运行，崩溃、超时或无输出不会算运行成功。完整样例和参考解答见仓库 `docs/MODELS.md`。默认模型 4B 通过内容抽查后才生成发行验收报告；2B 的已知错误会保留。
 
-GUI 只监听 `127.0.0.1:8765`，前端不使用 CDN。浏览器打开后直接输入题目或粘贴代码，无需选择文件夹。
-`run_cli.bat` 保留原终端菜单；端口被占用时可使用 `run.bat --port 8766`。
+## 故障定位
 
-未加载模型的 `check_env.py`、只编译成功或无断言的 main 正常退出，都不能单独作为最终验收。
-测试源码由程序保留原件，不允许模型改写断言。若任务需要更多正确性保证，请另加题目对应的测试。
+- **0xC000001D / -1073741795**：CPU 非法指令。不要把它简单归因为缺 Python；检查随包兼容 wheel 和 CPU。仅看到 DLL 内有高阶指令也不足以证明不兼容，编译器可能带运行时分派；应结合构建选项、指令审计及真实执行验证。
+- **WinError 126 / 缺 DLL**：检查 `libs/native` 和私有 Python 中的 MSVC DLL，以及文件完整性。
+- **PYD/Python 版本不匹配**：使用随包 Python 3.11 x64，不混入本机或其他系统的 libs。
+- **内存不足、回复太慢**：切换 2B、关闭其他程序；必要时降低 `n_ctx` 或 `max_tokens`，修改后重新启动并验收。
+- **上下文不足**：缩短本轮输入或开始新对话，不能靠无限增大上下文解决 8 GB 内存限制。
+- **页面打不开**：先检查启动窗口，必要时用 `run.bat --port 8766`。确认服务仍在运行。
+- **系统策略阻止解释器/DLL**：记录被拦截组件并由机房确认允许的运行方式；程序不规避执行策略。
 
-## 六、常见失败的处理
-
-- **Python 不能启动**：重新运行引导脚本或明确指定可用的预装解释器；若目标机阻止便携解释器，记录失败，不规避执行策略。
-- **版本/位数不匹配**：按实际 Python 主次版本重建 libs；x86/ARM64 不能使用本 x64 包。
-- **缺少 MSVCP140/VCOMP140**：准备对应 x64 运行库 DLL，或让机房提供已安装的运行环境，然后重新验收。
-- **非法指令/原生崩溃**：检查 CPU AVX2 和 wheel 架构；保留子进程日志，不把它当作 Java 源码错误重试。
-- **内存不足/超时**：切换 1.5B、关闭其他程序，或降低 n_ctx；调整后重新运行所选模型验收，不沿用旧记录。
-- **生成失败**：查看最后一轮诊断与 response.txt；最多 4 次修复用尽后失败，未通过源码不会出现在成功 output 目录。
-
-开发机可使用 `acceptance.py --development --bundle 路径` 测试本机适配的独立依赖目录。
-此模式即使全部通过，`windows_accepted` 仍为 false；Mac 上的结果不能代替机房实机验收。
+机房部署不需要 Docker；可选 Docker 的安装、WSL 与权限条件见 `DOCKER.md`。不具备 Docker 权限时继续使用便携 Python 入口。

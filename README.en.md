@@ -1,68 +1,28 @@
 # Agent in Computer Room
 
-A local, offline Java coding chatbot for CPU-only Windows computers. Paste an assignment or Java source,
-get complete code in the conversation, and copy it directly. The default GUI runs in your browser.
+A portable, general-purpose **offline text chatbot** for Windows 11 x64 CPU-only computers. Ask about learning, writing, translation, calculations or programming. Replies appear in a simple chat interface with streaming, conversation history, code blocks and copy buttons.
 
-[中文使用说明](README.md)
+[中文](README.md) · [Releases](https://github.com/kamisatoayakaaaa/agentincomputerroom/releases)
 
-![Local Java chat interface](docs/images/chat-home.jpg)
+Copy the entire prepared `agentincomputerroom-0.6.0` folder to a writable location such as the desktop, then double-click `run.bat`. The USB drive is no longer required after copying. The complete local bundle includes Python 3.11 x64, native dependencies, models and an optional portable JDK. Ordinary chat requires neither Java nor Docker and does not execute generated code.
 
-## Features
+The GitHub Windows release ZIP includes the runtime but excludes GGUF weights. On an internet-connected preparation computer, run `prepare_models.bat` for the default 4B model, `prepare_models.bat fallback` for 2B, or `prepare_models.bat all`. After the verified download, move the complete folder to the offline computer. GitHub's source ZIP is not a ready-to-run distribution.
 
-- A simple chat interface: follow-up edits, local conversation history, streaming output and copy buttons.
-- Java completion, 1–4-file program generation, and compiler-guided repair.
-- Initial generation plus at most four repair attempts, with UTF-8 javac and optional Java assertions.
-- Local Qwen2.5-Coder 1.5B / 3B GGUF models through llama-cpp-python, CPU only.
-- Python standard-library HTTP server and local HTML/CSS/JS; no Node, CDN, cloud API or separate model server.
-- Windows x64 dependency packaging, integrity manifests, optional portable Python 3.11, and deployment checks.
+| Model | GGUF size | Intended use |
+|---|---:|---|
+| Qwen3.5-4B Q4_K_M | 3.03 GB | Default in the complete bundle; 16 GB RAM preferred |
+| Qwen3.5-2B Q4_K_M | 1.28 GB | Lower-memory or faster use; weaker answer quality |
 
-## Docker quick start
+An AVX2/FMA/F16C-capable x64 CPU is required. Defaults: CPU only, 4 threads, 4096-token context, up to 2048 output tokens, non-thinking mode, temperature 0.3. Older complete conversation turns may be omitted to fit context; the current input is never silently cut. Truncated outputs are labelled. Small models can make factual, arithmetic and formatting mistakes: 2B failed a simple multiplication during development testing.
 
-Download the current `docker-starter.zip` from Releases and run **run_docker.bat** with an existing Python 3.9+.
-It checks the local Docker engine, prepares a verified Linux amd64 image with Python/JDK/CPU dependencies,
-downloads the verified fallback model when needed, and opens the same chat GUI.
-On eligible Windows x64 machines it can download the pinned official Docker Desktop installer and install per user.
-WSL/virtualization prerequisites may require an administrator; the script does not elevate, reboot or silently accept Docker terms.
-Use `--check` for read-only detection and `--offline --image-archive ...` with previously prepared files for offline deployment.
-See the [Docker guide](usb_dist/DOCKER.md). The native Windows path below remains available.
+The UI runs at `http://127.0.0.1:8765`. Use `run.bat --port 8766` if needed. Closing the terminal stops the service; closing only the browser does not. Conversations remain under `workspace/chat/`. Text-only use is supported; there is no vision upload, speech or live web search.
 
-## Windows native quick start
+- `run_cli.bat`: terminal chat (`/new`, `/model primary`, `/model fallback`, `/exit`).
+- `check_env.bat`: runtime/import checks without loading a model.
+- `validate.bat`: integrity and real-model checks.
+- `run_docker.bat`: optional Docker mode, subject to Docker/WSL requirements.
+- `runtime\python311\python.exe -B -X utf8 -I -S src\main.py --help`: optional legacy Java workflow.
 
-Download the Windows package from Releases, extract it to a writable folder, and obtain a model on an online preparation computer:
+Build and test instructions are in [DEPLOYMENT.md](usb_dist/DEPLOYMENT.md) and [RELEASING.md](docs/RELEASING.md). Tests use `unittest`; most require no model, while Java integration tests need a JDK. Windows CI and developer-machine results are recorded separately and do not establish performance or policy compatibility on the physical classroom PC.
 
-```console
-runtime\python311\python.exe -I -S download_models.py --output models --model fallback
-run.bat
-```
-
-Open `http://127.0.0.1:8765` if the browser does not open automatically. Paste your task and send it.
-Use Shift+Enter for a new line. `run_cli.bat` preserves the optional CLI.
-The Windows runtime ZIP excludes model weights; the preparation scripts download pinned official files and verify SHA-256.
-
-To prepare from source on a machine with Python 3.9+ and pip:
-
-```console
-python bootstrap_python.py --portable
-python bootstrap_jdk.py
-python build_libs.py --python-version 3.11
-python download_models.py --model all
-python usb_dist/verify_bundle.py --models all
-```
-
-When preparing Windows Python on macOS/Linux, add `--prepare-only` to the first command.
-Copy all of `usb_dist` to the Windows machine. On Windows the default Java configuration automatically uses `runtime/jdk17`, so no machine Java installation, PATH or JAVA_HOME setup is needed. Explicit Java paths still take precedence. Prepare the compatible x64 MSVC DLLs for the inference library as described in DEPLOYMENT.md. The older published v0.5.0 ZIP predates portable JDK support; rebuild from this source for a bundle with Java included.
-
-## Validation and scope
-
-```console
-python -m unittest discover -s tests -v
-python package_release.py --windows --full --docker-starter
-```
-
-Unit tests do not require a GGUF model. Integration tests use a local JDK; GUI tests use a temporary loopback server and fake workers.
-The real 1.5B and 3B models have passed completion, OOP generation, and repair tests on a macOS CPU development host.
-This does not establish Windows DLL/AVX2 or lab-machine acceptance. See [deployment](usb_dist/DEPLOYMENT.md) and [development](docs/DEVELOPMENT.md).
-
-Only loopback requests are accepted. Generated Java runs with the current user's permissions; this is not an operating-system sandbox.
-Model weights, native dependencies, Python binaries and conversation history are excluded from Git.
-See [third-party notices](THIRD_PARTY_NOTICES.md). No project-wide open-source license has been selected yet.
+The application uses the Python standard library, local HTML/CSS/JS and bundle-local `llama-cpp-python`. No remote API, CDN, global package installation or administrator access is required at runtime. Dependency packages contain no extra EXE; the bundled Python and JDK are explicit runtime exceptions. See [third-party notices](THIRD_PARTY_NOTICES.md).

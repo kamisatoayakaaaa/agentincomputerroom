@@ -15,7 +15,7 @@ from verify_bundle import scan_executables, verify_libs, verify_models, verify_r
 
 SOURCE_FILES = ("AGENTS.md", "README.md", "README.en.md", "THIRD_PARTY_NOTICES.md", ".gitignore", ".gitattributes",
                 "build_libs.py", "bootstrap_python.py", "bootstrap_jdk.py", "bootstrap_msvc.py", "build_support_kit.py",
-                "download_models.py", "package_release.py", "Dockerfile", ".dockerignore")
+                "download_models.py", "package_release.py", "assemble_portable.py", "Dockerfile", ".dockerignore")
 SOURCE_DIRS = ("tests", "test_cases", "docs", ".github", "docker", "support_kit", "usb_dist/src", "usb_dist/web", "usb_dist/acceptance_cases")
 EXCLUDED_PARTS = {".git", "__pycache__", ".build", ".pytest_cache", "workspace", "acceptance-reports"}
 
@@ -104,6 +104,7 @@ def make_zip(destination, files, prefix):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="打包 GitHub 源码和 Windows 离线 GUI，排除聊天记录与开发缓存")
     parser.add_argument("--output", type=Path, default=ROOT / "dist")
+    parser.add_argument("--bundle", type=Path, default=ROOT / "usb_dist", help="已验收的 Windows 便携目录")
     parser.add_argument("--windows", action="store_true", help="额外生成无模型 Windows 包，可作为 GitHub Release 附件")
     parser.add_argument("--full", action="store_true", help="额外生成包含两款模型的本地 U 盘包（大于 GitHub 单附件限制）")
     parser.add_argument("--docker-starter", action="store_true", help="额外生成轻量 Docker 自动准备入口包（宿主已有 Python 3.9+）")
@@ -116,7 +117,9 @@ def main(argv=None):
             name = prefix + "-docker-starter"
             results.append(make_zip(args.output / (name + ".zip"), docker_starter_files(), name))
         if args.windows or args.full:
-            bundle = ROOT / "usb_dist"
+            bundle = args.bundle.resolve()
+            if (bundle / "VERSION").read_text(encoding="utf-8").strip() != version:
+                raise ValueError("便携目录版本与当前源码 VERSION 不一致")
             jdk = verify_jdk(bundle)
             if not jdk.get("bundled"):
                 raise ValueError("请先运行 bootstrap_jdk.py，为 Windows 运行包准备便携 JDK。")

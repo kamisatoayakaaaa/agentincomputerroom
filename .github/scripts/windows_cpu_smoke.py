@@ -12,6 +12,7 @@ sys.path.insert(0, str(libs))
 handles = [os.add_dll_directory(str(path)) for path in
            [libs, libs / 'bin', libs / 'llama_cpp/lib'] + list(libs.glob('*.libs')) if path.is_dir()]
 cache = (ROOT / 'out/CMakeCache.txt').read_text()
+assert '_USE_STD_VECTOR_ALGORITHMS=0' in cache
 for name, value in {'GGML_NATIVE': 'OFF', 'GGML_AVX2': 'ON', 'GGML_AVX512': 'OFF',
                     'GGML_AVX512_VNNI': 'OFF', 'GGML_AVX_VNNI': 'OFF', 'GGML_OPENMP': 'OFF'}.items():
     assert re.search(r'^' + name + r':\w+=' + value + r'$', cache, re.M), (name, value)

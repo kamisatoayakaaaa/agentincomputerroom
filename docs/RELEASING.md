@@ -1,59 +1,42 @@
-# 打包与 GitHub 发布
+# 发行流程
 
-源仓库名为 `agentincomputerroom`。源码与可执行运行包分开交付。
+源码、Windows 运行环境和模型分开管理。不要上传工作目录、聊天记录、机房材料或本机路径。
 
-## 构建
+## 1. 自动验证
 
-先完成依赖、模型、便携 Python、便携 JDK（`python bootstrap_jdk.py`）准备和测试，再执行：
+- `Tests`：Windows 与 Ubuntu，Python 3.11，运行不依赖真实模型的 unittest；Java 遗留功能有实际 JDK 集成检查。
+- `Windows AVX2 compatibility wheel`：构建固定 llama-cpp-python 版本及其 llama.cpp 子模块。关闭 native tuning、AVX-512、VNNI、AMX、OpenMP；ClangCL 明确使用 Haswell 指令范围。审计 DLL 指令并实际加载 Qwen3.5 2B。构建证据随 wheel 上传。
+- `Windows portable acceptance`：输入成功 wheel run ID，准备完整依赖、MSVC DLL、自带 Python/JDK 和两款模型。移到中文带空格目录，去掉系统 Python/Java 的 PATH，执行 `run.bat`、基础检查、模型验收和真实网页追问。输出 `windows-portable-validated` artifact。
+- `Container`：原生 Linux amd64 上构建并进行实际通用聊天测试；仅在已有对应版本草稿时上传导出的镜像。
+
+Windows 便携测试分别记录运行兼容性和回答质量；默认 4B 要通过六项内容检查。2B 的失败样例保留。CI 不代表物理机房电脑的速度、执行策略或真实 CPU 验收。
+
+## 2. 从已验证组件组装
+
+下载成功的 `windows-portable-validated` artifact，其中包含 `validated-libs.zip`、`validated-python311.zip` 和 `windows-portable.json`。在与该测试应用版本一致的源码目录执行：
 
 ```console
-python package_release.py --windows --full --docker-starter
+python bootstrap_jdk.py
+python download_models.py --model all --output .build/general-models
+python assemble_portable.py --validation-dir .build/windows-validation --jdk-bundle usb_dist --model-dir .build/general-models --output dist/agentincomputerroom-0.6.0
+python package_release.py --bundle dist/agentincomputerroom-0.6.0 --windows --docker-starter --output dist/release-0.6.0
 ```
 
-脚本生成源码包，并在 Windows 包生成前检查依赖/解释器/模型完整性，可产生以下 ZIP：
+`assemble_portable.py` 拒绝覆盖已有目录，核对验收组件 SHA-256、应用代码/配置哈希、便携 JDK 和模型清单。输出清洁目录及 `delivery-manifest.json`；不包含聊天记录、准备机解释器路径、安装器、缓存和其他材料。文档可以更新，测试覆盖的代码或配置变更必须重新进行 Windows 验收。
 
-| 文件 | 内容 | 用途 |
-|---|---|---|
-| agentincomputerroom-VERSION-source.zip | 源码、GUI 静态文件、示例、测试、文档 | GitHub 源码交付 |
-| agentincomputerroom-VERSION-windows-x64-py311.zip | GUI、Windows 依赖、便携 Python/JDK、准备脚本 | GitHub Release 附件；联网准备模型后使用 |
-| agentincomputerroom-VERSION-windows-x64-py311-full.zip | 上述内容及两款 GGUF | 本地 U 盘部署 |
-| agentincomputerroom-VERSION-docker-starter.zip | 检测/安装/下载脚本及说明 | 使用已有 Python 自动准备 Docker 版 |
+`package_release.py` 默认生成源码 ZIP；`--windows` 加上无模型 Windows ZIP，`--docker-starter` 加 Docker 启动包。`--bundle` 指定已组装的目录，避免误打开发目录内的旧 libs。完整 U 盘交付直接使用目录，不依赖一个巨大的压缩包。只有需要本地归档时才使用 `--full`；GitHub 发行采用无模型包和固定模型下载器。
 
-每个 ZIP 完成 CRC 校验，SHA-256 与大小记录在 dist/release-manifest.json 和 SHA256SUMS.txt。
-权重按原文件存储，避免无收益的重复压缩。`--windows` / `--full` 省略时只生成源码 ZIP。
+## 3. 发布检查
 
-完整包超过 GitHub Release **单附件 2 GiB** 上限，因此上传无模型 Windows 包即可。
-模型由下载器从官方固定版本仓库获取。参见 [GitHub Release 限制](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)。
+先建立目标版本 Release 草稿。准备并核对以下附件：
 
-## 发布边界
+- 源码 ZIP、Windows x64/py311 无模型 ZIP、Docker starter ZIP。
+- 本次真实测试的 AVX2 wheel，以及构建参数/指令审计证据。
+- Linux amd64 镜像压缩包和 `docker-image.json`，由成功的 Container 任务生成。
+- `release-manifest.json`、`SHA256SUMS.txt`、精简验收报告。
 
-源码打包采用明确白名单，不依赖单纯的 `.gitignore`：
+`build_libs.py` 中的兼容 wheel URL 和摘要必须与实际发布附件一致。不能把“同名 0.3.38”当作同一个二进制文件。
 
-- 包含应用源码、测试、示例、静态资源、准备脚本、说明与 CI。
-- 排除模型、第三方原生依赖、便携解释器、wheel 缓存、运行记录、对话和本机报告。
-- 不携带配置过的本机解释器绝对路径。
-- 原始依赖/模型的哈希与许可证保留在运行包中。
+确认附件下载成功、大小和 SHA-256 一致，且 Windows/Ubuntu 测试、Windows 便携测试、Container 测试全部完成后，再公开发行版。不得覆盖旧版本的公开附件来冒充新版本。
 
-不要把整个工作目录直接上传 GitHub。原生库与模型也不需要 Git LFS。
-
-## Docker 镜像附件
-
-镜像不依赖私有镜像仓库登录，作为本仓库对应版本 Release 的 `agentincomputerroom-VERSION-linux-amd64.tar.gz` 和 `docker-image.json` 附件提供。
-镜像不包含 GGUF 或聊天记录，下载器核对压缩包 SHA-256 和导入后的镜像层/启动配置摘要。
-发布清单额外记录构建时 image ID；由于 classic/containerd 引擎的 ID 表示可能不同，不将其作为跨引擎内容判断依据。
-
-发布时先准备对应 VERSION 的 Release 草稿，再运行 GitHub Actions 的 **Container** workflow，选择 `publish_release=true`。
-该流程在原生 Linux amd64 runner 构建镜像，下载已校验的 1.5B 模型，完成真实聊天/编译验收后导出并上传镜像。
-**Release bundles** workflow 可在 GitHub 上重新准备 Windows 依赖、便携 Python/JDK，打包并上传源码、Docker 入口和 Windows 运行包及校验值。
-此流程只向已存在的发行草稿上传，不直接修改已公开的发行版。ZIP 字节摘要以这一次构建附带的清单为准。
-确认 Windows/Ubuntu 单元测试、Container 流程及全部附件通过后，再公开该 Release。
-`docker/export_image.py` 只负责导出，不代替真实容器验收。不得把未验证镜像标记成已通过。
-
-## 发布验证
-
-发布前运行全部 unittest，执行真实模型聊天测试，并核对 ZIP 清单。
-GitHub Actions 在 Windows 与 Ubuntu 上使用 Python 3.11 / JDK 17 执行不依赖真实模型的测试。
-CI 的 Windows 测试涵盖 HTTP 与进程生命周期；不加载 GGUF，所以不代替机房 DLL、AVX2、性能及执行策略验收。
-
-目标机步骤见 [DEPLOYMENT.md](../usb_dist/DEPLOYMENT.md)。Windows GUI 应另外检查：
-run.bat 能打开页面、中文输入可用、补全结果可复制、停止任务有效、刷新后历史可读。
+复制 U 盘时按目录清单比较已存在文件，只更换本项目拥有的版本；用户聊天记录另行保留，不触及其他课程材料。复制结束后在 U 盘端重新核对全部清单文件，等待写入结束后才说明同步完成。FAT 文件系统不能保存超过单文件上限的压缩包；当前两个 GGUF 都分别小于 4 GiB。

@@ -15,8 +15,8 @@ Docker 模式把 Python 3.11、JDK 17 和 Linux CPU 推理依赖放在同一个�
 1. 检查 Docker CLI、当前 context、本机引擎、Linux 模式、架构与虚拟机内存。
 2. Docker Desktop 已安装但未启动时启动它。缺失时，检查 Windows / WSL 条件，再下载并校验官方安装器，以用户模式安装。
 3. 从本仓库对应版本的 GitHub Release 下载镜像清单和压缩镜像，核对 SHA-256，导入后再核对镜像层和启动配置摘要。
-4. 检查本地 1.5B 模型；缺失时下载固定版本的官方 GGUF，校验大小与 SHA-256。
-5. 启动容器并打开 `http://127.0.0.1:8765`。题目和完整代码都在聊天界面内显示。
+4. 检查本地 2B 模型；缺失时下载固定版本的 Qwen3.5 GGUF（Unsloth 转换），校验大小与 SHA-256。
+5. 启动容器并打开 `http://127.0.0.1:8765`。问题、文字和代码都在聊天界面内显示。
 
 ```console
 run_docker.bat --check
@@ -24,8 +24,8 @@ run_docker.bat
 run_docker.bat --model primary --port 8766
 ```
 
-`--check` 只检测，不安装、不启动、不下载。默认使用 1.5B；3B 请用 `--model primary`，需要更多虚拟机内存。
-首次下载包括 Docker 安装器（若缺失）、Agent 镜像和约 1.12 GB 的 1.5B 模型，请在联网准备阶段执行。
+`--check` 只检测，不安装、不启动、不下载。默认使用 2B；4B 请用 `--model primary`，需要更多虚拟机内存。
+首次下载包括 Docker 安装器（若缺失）、Agent 镜像和约 1.28 GB 的 2B 模型，请在联网准备阶段执行。
 默认缓存目录为 `%LOCALAPPDATA%\agentincomputerroom\docker`，不会把安装器塞进 libs 或修改 Python 的系统 PATH。
 
 ## Windows 自动安装的边界
@@ -48,10 +48,10 @@ run_docker.bat --download-only --cache-dir docker-cache
 ```
 
 将启动目录中的代码、`models`，以及 `docker-cache` 一起复制到目标机。镜像和清单同目录保存，不能只复制 tar.gz。
-以 0.5.0 为例，在启动目录运行：
+以 0.6.0 为例，在启动目录运行：
 
 ```console
-run_docker.bat --offline --image-archive docker-cache\0.5.0\agentincomputerroom-0.5.0-linux-amd64.tar.gz
+run_docker.bat --offline --image-archive docker-cache\0.6.0\agentincomputerroom-0.6.0-linux-amd64.tar.gz
 ```
 
 `--offline` 不发起下载；缺模型、清单或可用 Docker 时会明确报错，不暗中联网。
@@ -70,7 +70,7 @@ run_docker.bat --name agent-classroom2 --port 8766
 脚本不会删除其他项目的同名容器、网络或卷；换了启动目录而遇到归属冲突时，使用不同的 `--name`。
 关闭启动窗口不会停止已在后台运行的容器，用 `--stop` 停止。
 
-模型只读挂载；聊天记录和编译中间文件位于 `<容器名>-workspace` Docker 卷。镜像、源码包均不包含你的对话。
+模型只读挂载；聊天记录位于 `<容器名>-workspace` Docker 卷。镜像、源码包均不包含你的对话。
 应用使用非 root 用户、只读根文件系统、独立 bridge 网络，并只在宿主 `127.0.0.1` 发布网页端口。
 推理读取本地 GGUF，不调用在线 API；网络配置不等于出站防火墙。需要禁止所有出站流量时使用机房网络策略。
 不挂载 Docker socket 或用户主目录。不要自行把端口改为全网发布。
@@ -80,13 +80,13 @@ run_docker.bat --name agent-classroom2 --port 8766
 在源码仓库根目录，使用可用的 Docker Engine：
 
 ```console
-docker build --platform linux/amd64 -t agentincomputerroom:0.5.0 .
+docker build --platform linux/amd64 -t agentincomputerroom:0.6.0 .
 python download_models.py --model fallback
 python docker/smoke_test.py --model-dir usb_dist/models
 python docker/export_image.py --output dist/docker-local
 ```
 
-`smoke_test.py` 会创建独立的测试容器/卷/网络，验证网页、真实 Linux 原生依赖、JDK、本机端口发布和真实模型补全，再清理自己创建的资源。
+`smoke_test.py` 会创建独立的测试容器/卷/网络，验证网页、真实 Linux 原生依赖、JDK、本机端口发布和真实通用模型回答，再清理自己创建的资源。
 ARM 开发机可用 `--allow-emulation --skip-generation` 仅做模拟架构的基本检查；这不代替 amd64 原生模型验收。
 Windows 安装流程以模拟测试覆盖，不代表已经在任意机房执行安装；仍需目标机器实际检查。
 

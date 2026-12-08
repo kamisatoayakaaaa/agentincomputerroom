@@ -1,120 +1,66 @@
 # 机房 Agent · Agent in Computer Room
 
-一个在本机运行的 **Java 编程聊天助手**。贴上题目或待补全代码，Agent 在对话中返回完整 Java 代码，自动编译检查，并根据错误最多修复 4 次。
+一个可以放进 U 盘、复制到 Windows 桌面运行的**通用离线文字聊天助手**。界面类似简洁的 Codex 对话：输入问题，阅读流式回答，复制文字或代码，继续追问。
 
-默认交付一个简洁的浏览器 GUI：不需要管理文件夹，点击回复里的“复制代码”即可使用。支持继续发消息修改上一轮程序。
+支持知识学习、写作、翻译、计算和多语言编程。默认聊天不执行代码，也不要求安装 Java、Docker 或登录账号。
 
-[English](README.en.md) · [Docker 自动准备](usb_dist/DOCKER.md) · [部署与验收](usb_dist/DEPLOYMENT.md) · [开发说明](docs/DEVELOPMENT.md) · [打包发布](docs/RELEASING.md)
+[English](README.en.md) · [下载发行包](https://github.com/kamisatoayakaaaa/agentincomputerroom/releases) · [机房部署](usb_dist/DEPLOYMENT.md) · [模型与实测说明](docs/MODELS.md)
 
-![Java 聊天界面](docs/images/chat-home.jpg)
+## 直接使用
 
-## 可以做什么
+### 已有完整 U 盘目录
 
-- **补全代码**：粘贴带 TODO / MISSING_PART 的 Java 类，返回完整代码。
-- **生成程序**：根据题目生成 1–4 个关联 Java 文件，支持抽象类、接口和继承。
-- **修复报错**：编译现有代码，将真实诊断回传给本地模型，再编译验证。
-- **连续修改**：同一对话延续上一轮代码，不必重新粘贴；换题可新建对话。
-- **直接取用结果**：流式显示生成过程，完整代码留在聊天中，一键复制。
-- **本机运行**：模型、依赖、页面资源和对话记录均在本机，无在线 API、账号或 CDN。
+1. 把整个 `agentincomputerroom-0.6.0` 文件夹复制到桌面或其他可写目录。
+2. 复制完成后可以拔出 U 盘。打开桌面上的文件夹，双击 `run.bat`。
+3. 浏览器自动打开 `http://127.0.0.1:8765`。选择模型，直接发送消息。
+4. 用完关闭启动窗口或按 `Ctrl+C`。只关浏览器标签页不会停止后台服务。
 
-初次生成之后最多进行 4 次修复。存在 main 入口时可执行 Java，并启用断言；没有入口时明确显示“仅编译通过”。编译通过不等于题目逻辑一定正确。
+完整目录包含 Python 3.11 x64、CPU 推理依赖、两款 GGUF 和可选便携 JDK，无需在目标机安装组件。不要只复制 `run.bat`，也不要把目录里的 `libs`、`models` 或 `runtime` 单独移走。路径按启动文件位置解析，不依赖盘符、用户名或工作目录。
 
-## Docker 快速开始
+### 从 GitHub 下载
 
-从 [Releases](https://github.com/kamisatoayakaaaa/agentincomputerroom/releases) 下载当前版本的 `docker-starter.zip`，解压后双击 **run_docker.bat**（宿主需已有 Python 3.9+）。
-脚本先检测本机 Docker 引擎；Windows x64 缺少 Docker Desktop 时，在 WSL/虚拟化条件满足的情况下下载并校验官方安装器，按用户安装。
-随后自动下载并导入 Agent 镜像、准备 1.5B 模型，打开同一个聊天界面。
+下载 Release 的 `windows-x64-py311.zip` 并解压。这个发行包包含运行环境，但**不包含模型权重**。在有网的准备机上双击 `prepare_models.bat` 下载默认 4B；也可以运行 `prepare_models.bat fallback` 只下载 2B，或 `prepare_models.bat all` 下载两款。校验完成后把整个目录带到离线电脑，双击 `run.bat`。
 
-镜像内包含 Python 3.11、JDK 17 和 Linux CPU 依赖。首次准备需要联网；可提前下载材料，使用 `--offline` 在机房导入。
-首次启用 WSL 或受组织策略限制时仍需要管理员处理；脚本不自动提权、重启或接受 Docker 协议。
-容器仅向本机发布网页端口，推理读取本地模型，不调用在线 API。完整选项见 [Docker 部署说明](usb_dist/DOCKER.md)。
+GitHub 的 “Code → Download ZIP” 是开发源码，不是即用运行包。
 
-## Windows 直接运行
+## 运行条件与模型
 
-完整便携包可同时携带 Python、JDK 和模型，准备完成后直接双击 `run.bat`，无需在机房安装 Java 或配置环境变量。Windows 默认自动选择目录中的 `runtime/jdk17/`；显式配置的 Java 路径仍优先。
-已发布的 v0.5.0 旧 Windows ZIP 尚未包含此便携 JDK 支持；需要自带 Java 的完整包请按下方当前源码步骤准备。
+Windows 11 x64、支持 AVX2/FMA/F16C 的 Intel/AMD CPU，面向八代酷睿 i5 等 CPU-only 电脑。16 GB 内存优先；8 GB 可以选择轻量模型并关闭其他占内存的程序。运行中不联网，不修改系统 PATH 或注册表，不申请管理员权限。
 
-从 Releases 下载 Windows x64 / Python 3.11 运行包，解压到可写目录。运行包不含模型，需要先在有网的准备机执行一次：
+| 模型 | 文件大小 | 用法 |
+|---|---:|---|
+| Qwen3.5-4B Q4_K_M | 3.03 GB | 完整包默认；较大的通用模型，16 GB 内存优先 |
+| Qwen3.5-2B Q4_K_M | 1.28 GB | 8 GB 或速度优先；回答质量与指令遵循能力较弱 |
 
-```console
-runtime\python311\python.exe -I -S download_models.py --output models --model fallback
-```
+两款都是通用模型，不是 Coder 专用版。这里使用其文字能力，不包含图片上传、语音或联网搜索。小模型会出错；2B 已在开发机的一次 `17 × 23` 测试中答错，因此不能把“本地运行成功”等同于“回答正确”。完整原始测试与参考答案随验收记录保留。
 
-需要两款模型时把 `fallback` 换为 `all`。然后双击 **run.bat**，浏览器会打开：
+`config.json` 默认 4096 tokens 上下文、4 个推理线程、2048 tokens 最大输出，关闭思考模式，temperature 0.3。上下文不足时按完整轮次省略早期对话并提示，不截断当前问题；长问题可能被明确拒绝。达到输出上限会标记为未完。历史保存在本机 `workspace/chat/`。
 
-```text
-http://127.0.0.1:8765
-```
+## 其他入口
 
-直接输入题目或粘贴 Java 代码，选择模型后发送。Enter 发送，Shift + Enter 换行。首页提供三个带断言测试的练习，可以直接试用。
+- `run_cli.bat`：通用终端聊天；`/new` 新话题，`/model primary` 或 `/model fallback` 切模型，`/exit` 退出。
+- `run.bat --port 8766`：默认端口被占用时更换端口。
+- `check_env.bat`：快速检查解释器与原生库，不加载模型。
+- `validate.bat`：文件校验和两款模型的实际运行检查，需要几分钟。
+- `run_docker.bat`：可选容器入口，见 [Docker 说明](usb_dist/DOCKER.md)。直接运行不依赖 Docker；Docker 无法替代 CPU 指令兼容性或学校权限要求。
 
-- 运行期间保留启动窗口；关闭窗口或 Ctrl+C 停止服务。
-- `run.bat --port 8766` 可更换端口。
-- `run_cli.bat` 保留终端模式。
-- 已完成准备的整个运行目录可复制到离线 Windows 电脑。
+旧 Java 编译闭环保留为可选开发工具：使用随包 Python 执行 `src/main.py --help`。它不会参与普通聊天；原有最多 4 次自动修复、只读测试与 UTF-8 编译约束继续适用。
 
-## 从源码准备离线包
+## 开发与打包
 
-联网准备机需要 Python 3.9+ 与 pip，不要求管理员权限。在项目根目录执行：
+只使用 Python 标准库实现 HTTP、任务管理和界面后端；前端是本地 HTML/CSS/JS，无 Node 构建、CDN 或 Agent 框架。推理通过 `libs/` 中的 `llama-cpp-python` DLL，在独立进程中运行；停止或超时会回收任务进程。
 
 ```console
-python bootstrap_python.py --portable
+python -B -m unittest discover -s tests -v
+python bootstrap_python.py --portable --prepare-only
 python bootstrap_jdk.py
-python build_libs.py --python-version 3.11
+python bootstrap_msvc.py --output .build/msvc-x64 --python-bundle usb_dist
+python build_libs.py --python-version 3.11 --runtime-dll-dir .build/msvc-x64
 python download_models.py --model all
-python usb_dist/verify_bundle.py --models all
 ```
 
-macOS/Linux 交叉准备 Windows 解释器时，第一条加 `--prepare-only`。Python 引导脚本可复用已有 3.11 x64；
-`--portable` 会准备可随目录复制的官方 3.11.9 嵌入式包。这是固定的便携版本，不代表最新安全补丁。
+以上准备阶段需要网络。`bootstrap_msvc.py` 的官方 CAB 解包步骤使用 Windows 自带 `expand.exe`；跨平台准备可提供已校验 DLL 目录，见[部署说明](usb_dist/DEPLOYMENT.md)。目标机不运行安装器、不在线安装依赖。Python 与 JDK 是用户授权随包提供的官方运行时；`libs/` 不允许任何额外 EXE。
 
-只复制 **usb_dist/** 到机房。双击其中的 run.bat 即为正式 GUI 入口。
-在当前平台试用时，依赖必须匹配当前平台；不能在 Mac 导入 Windows wheel，参见[开发说明](docs/DEVELOPMENT.md)。
+Windows 默认 wheel 来自本项目经过验证的 AVX2 构建，不再直接使用可能针对新 CPU 优化的上游 Windows wheel。版本、SHA-256、构建证据、模型来源和文件完整性记录均随包保存。更换 Python 主次版本需要重新打包匹配的依赖；本项目实际验收目标是 CPython 3.11 x64。
 
-## 目标环境
-
-| 项目 | 要求 |
-|---|---|
-| 操作系统 | Windows 11 x64 |
-| Python | CPython 3.11 x64；预装或准备好的便携解释器 |
-| Java | 准备好的便携 JDK 17 自动选用，无需预装；也可在 config.json 指定已有 JDK |
-| CPU | 支持 AVX2，纯 CPU 推理 |
-| 内存 | 8 GB 优先 1.5B；16 GB 可选择 3B |
-| C++ 运行库 | 适用的 x64 MSVCP140 / VCOMP140 等 DLL，详见部署说明 |
-| 浏览器 | 预装的现代浏览器 |
-
-直接运行包允许携带官方便携 Python 和校验清单内的官方 JDK 工具；libs 中不含额外 EXE。不引入 Ollama、llama-server、Node 或系统安装器。
-Docker 是另外的可选运行路径，官方安装器下载到用户缓存，JDK 和 Linux 依赖放在镜像中。
-
-## 模型和依赖
-
-使用 Qwen 官方的 Qwen2.5-Coder-Instruct GGUF Q4_K_M：1.5B 约 1.12 GB、3B 约 2.10 GB。
-下载固定仓库 revision，并核对长度、SHA-256 和 GGUF 标识。模型卡与许可证一并保留。
-
-llama-cpp-python 延迟加载，默认 4 线程、4096 上下文、temperature=0.1。第三方包通过 pip --target 准备到 libs，
-不使用 venv、不修改系统 PATH。Windows 依赖按目标版本打包，不混用 macOS/Linux 二进制。
-GUI 后端使用 Python 标准库，前端为本地 HTML / CSS / JavaScript，无构建步骤。
-
-## 测试与打包
-
-```console
-python -m unittest discover -s tests -v
-python package_release.py --windows --full --docker-starter
-```
-
-测试不需要 GGUF 或 llama_cpp：使用模拟模型、临时 HTTP 服务及真实 JDK，覆盖三种模式、修复上限、聊天续写、停止任务、完整性校验和打包边界。
-缺 JDK 的集成测试会明确跳过；完整检查应在有 JDK 的环境运行。
-
-真实 1.5B 与 3B 已在 macOS CPU 开发机通过填空、OOP 生成和修复；3B 的 OOP 测试实际触发过编译报错自修复。
-本地 GUI 也通过真实模型的补全与连续修改验证。这些结果不代替 Windows 机房的 DLL、AVX2、启动和性能验收。
-
-打包生成源码 ZIP、无模型 Windows ZIP，以及包含两款模型的完整 U 盘 ZIP，并附 SHA-256。
-GitHub 只提交源码；模型、原生库、解释器、聊天记录和开发日志均排除。详细说明见[打包发布](docs/RELEASING.md)。
-
-## 本地数据与执行范围
-
-HTTP 服务只监听 127.0.0.1，并检查 Host、Origin 和页面令牌，不对外提供公网服务。
-对话和编译中间结果保存在本机 workspace，界面不要求用户操作这些文件。
-Java 代码以当前用户权限运行；只处理可信题目与源码，进程超时管理不是操作系统沙箱。
-
-项目源码尚未指定统一开源许可证。第三方组件及两款模型各自的许可证见[第三方记录](THIRD_PARTY_NOTICES.md)。
+[发行维护流程](docs/RELEASING.md) · [第三方许可](THIRD_PARTY_NOTICES.md)
