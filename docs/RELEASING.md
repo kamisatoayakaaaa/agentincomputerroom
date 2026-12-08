@@ -6,7 +6,7 @@
 
 - `Tests`：Windows 与 Ubuntu，Python 3.11，运行不依赖真实模型的 unittest；Java 遗留功能有实际 JDK 集成检查。
 - `Windows AVX2 compatibility wheel`：构建固定 llama-cpp-python 版本及其 llama.cpp 子模块。关闭 native tuning、AVX-512、VNNI、AMX、OpenMP；ClangCL 明确使用 Haswell 指令范围。审计 DLL 指令并实际加载 Qwen3.5 2B。构建证据随 wheel 上传。
-- `Windows portable acceptance`：输入成功 wheel run ID，准备完整依赖、MSVC DLL、自带 Python/JDK 和两款模型。移到中文带空格目录，去掉系统 Python/Java 的 PATH，执行 `run.bat`、基础检查、模型验收和真实网页追问。输出 `windows-portable-validated` artifact。
+- `Windows portable acceptance`：输入成功 wheel run ID。Linux 准备任务先下载并校验两款模型，通过只保留一天的 Actions artifact 交给 Windows，避免 Windows 下载链路慢造成长时间等待。Windows 再次校验模型，准备完整依赖、MSVC DLL 和自带 Python/JDK，移到中文带空格目录，去掉系统 Python/Java 的 PATH，执行 `run.bat`、基础检查、模型验收和真实网页追问。输出 `windows-portable-validated` artifact。
 - `Container`：原生 Linux amd64 上构建并进行实际通用聊天测试；仅在已有对应版本草稿时上传导出的镜像。
 
 Windows 便携测试分别记录运行兼容性和回答质量；默认 4B 要通过六项内容检查。2B 的失败样例保留。CI 不代表物理机房电脑的速度、执行策略或真实 CPU 验收。

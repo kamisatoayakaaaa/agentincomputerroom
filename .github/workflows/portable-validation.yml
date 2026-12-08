@@ -10,7 +10,26 @@ permissions:
   contents: read
   actions: read
 jobs:
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Download and verify both pinned models
+        run: python download_models.py --model all --output .build/verified-models
+      - uses: actions/upload-artifact@v7
+        with:
+          name: verified-models
+          path: .build/verified-models/
+          compression-level: 0
+          retention-days: 1
   portable:
+    needs: models
     runs-on: windows-2022
     timeout-minutes: 55
     env:
@@ -33,6 +52,13 @@ jobs:
           gh run watch $env:COMPAT_RUN_ID --repo $env:GITHUB_REPOSITORY --exit-status --interval 30
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           gh run download $env:COMPAT_RUN_ID --repo $env:GITHUB_REPOSITORY -n windows-py311-avx2 -D .build/compat-artifact
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Receive verified models from the preparation job
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh run download $env:GITHUB_RUN_ID --repo $env:GITHUB_REPOSITORY -n verified-models -D usb_dist/models
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Prepare and validate Python, MSVC, JDK, both models and chatbot
         run: python -B .github/scripts/windows_portable_acceptance.py
