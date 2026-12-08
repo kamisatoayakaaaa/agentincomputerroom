@@ -39,6 +39,9 @@ def prepare():
     wheel = next(ARTIFACT.glob("*.whl"))
     proof = json.loads((ARTIFACT / "windows-smoke.json").read_text())
     assert proof["ok"] and sha256_file(wheel) == proof["wheel_sha256"]
+    assert proof["wheel_sha256"] == build_libs.PINNED_WINDOWS_SHA256
+    audit = json.loads((ARTIFACT / "instruction-audit.json").read_text())
+    assert len(audit) == 5 and all(row["decoded_evex_or_avx512"] == 0 for row in audit)
     bundle = ROOT / "usb_dist"
     wheels = ROOT / ".build/portable-wheels"
     wheels.mkdir(parents=True, exist_ok=True)
@@ -53,6 +56,10 @@ def prepare():
     for name in ("source.json", "MICROSOFT-LICENSE.html"):
         shutil.copyfile(native / name, bundle / "libs/native" / name)
     shutil.copyfile(ARTIFACT / "windows-smoke.json", bundle / "libs/cpu-build.json")
+    evidence = bundle / "libs/build-evidence"
+    evidence.mkdir()
+    for name in ("instruction-audit.json", "CMakeCache.txt", "llama-commit.txt", "upstream-commit.txt"):
+        shutil.copyfile(ARTIFACT / name, evidence / name)
     (bundle / "libs/manifest.json").unlink()
     build_libs.seal_libraries(bundle / "libs", manifest["target"], manifest["packages"],
                               manifest["dependency_check"], manifest["excluded"])

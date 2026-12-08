@@ -40,7 +40,7 @@ from pip._vendor.packaging.version import Version
 
 CPU_INDEX = "https://abetlen.github.io/llama-cpp-python/whl/cpu/llama-cpp-python/"
 PINNED_LLAMA = "0.3.38"
-PINNED_WINDOWS_SHA256 = "9525ca755de5d6cdd1a5694b4d3c7224deeae3c303df8d7470ca7a60e63563f5"
+PINNED_WINDOWS_SHA256 = "4daa6b77aee4b328b083e68ce4b449de7e23f9b85b75f770da9c03647978b1fd"
 COMPAT_WHEEL = "llama_cpp_python-0.3.38-py3-none-win_amd64.whl"
 COMPAT_URL = "https://github.com/kamisatoayakaaaa/agentincomputerroom/releases/download/v0.6.0/" + COMPAT_WHEEL
 
