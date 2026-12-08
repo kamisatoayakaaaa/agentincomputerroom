@@ -5,6 +5,7 @@ const token = document.querySelector('meta[name="agent-token"]').content;
 let catalog = {}, conversation = null, activeJob = null, selectedExample = null, polling = null, submitting = false;
 const turns = new Map();
 const modeNames = {chat: "本地聊天", fill: "代码补全", generate: "程序生成", repair: "代码修复"};
+document.querySelector(".shortcut").textContent = /Mac/i.test(navigator.platform) ? "⌘ N" : "Ctrl N";
 
 async function api(path, body) {
   const response = await fetch(path, {method: body === undefined ? "GET" : "POST", headers: {"X-Agent-Token": token, ...(body === undefined ? {} : {"Content-Type": "application/json"})}, body: body === undefined ? undefined : JSON.stringify(body)});
@@ -142,7 +143,7 @@ function createTurn(job) {
 
 function finishTurn(turn, job) {
   if (turn.finalized) return;
-  turn.finalized = true; turn.stream.hidden = true;
+  turn.finalized = true; turn.stream.hidden = true; turn.stream.textContent = "";
   const result = job.result || {}, success = ["completed", "passed", "compiled_only"].includes(job.status);
   const statusText = {completed: "回答完成", truncated: "已达本轮输出上限，可继续追问", passed: "编译与运行通过", compiled_only: "编译通过 · 未运行测试", failed: "未通过验证", error: "回答未完成", cancelled: "已停止生成", interrupted: "对话已中断"};
   turn.status.className = "task-status " + (success ? "finished" : "failed");

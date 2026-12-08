@@ -53,6 +53,8 @@ def runtime_files(bundle, *, include_models=False):
             continue
         if name.parts[0] == "models" and not include_models:
             continue
+        if name.as_posix() == "delivery-manifest.json" and not include_models:
+            continue  # Full-folder inventory also includes weights absent from this ZIP.
         if name.as_posix() == "runtime/python311.path":
             continue
         if path.name.endswith((".part", ".tmp")):

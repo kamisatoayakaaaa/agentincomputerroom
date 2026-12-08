@@ -272,6 +272,9 @@ def install_wheels(wheelhouse, output, target, runtime_dll_dir=None):
                     raise ValueError("运行库不是有效且唯一的 AMD64 DLL: " + str(dll))
                 seen.add(dll.name.casefold())
                 shutil.copy2(dll, native_dir / dll.name)
+            for name in ("source.json", "MICROSOFT-LICENSE.html"):
+                if (directory / name).is_file():
+                    shutil.copy2(directory / name, native_dir / name)
         manifest = seal_libraries(stage, target, packages, dependencies, excluded)
         backup = Path(temporary) / "previous"
         if output.exists():
