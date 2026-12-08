@@ -457,7 +457,7 @@ def create_server(store, port=8765, *, container=False):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="启动离线 Java 聊天界面（只监听本机）")
+    parser = argparse.ArgumentParser(description="启动通用离线聊天界面（只监听本机）")
     parser.add_argument("--bundle", type=Path, default=BASE, help="本机平台的依赖、模型与 config.json 目录")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--no-browser", action="store_true")
@@ -473,7 +473,7 @@ def main(argv=None):
         print("无法启动本地服务：{}。可使用 --port 8766 更换端口。".format(exc), file=sys.stderr)
         return 1
     url = "http://127.0.0.1:" + str(server.server_port)
-    print("Java Agent 聊天界面：" + url, flush=True)
+    print("机房 Agent 聊天界面：" + url, flush=True)
     print("关闭此窗口或按 Ctrl+C 停止服务。", flush=True)
     if not args.no_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
