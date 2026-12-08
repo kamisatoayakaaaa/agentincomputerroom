@@ -26,6 +26,7 @@ jobs:
         with:
           name: verified-models
           path: .build/verified-models/
+          include-hidden-files: true
           compression-level: 0
           retention-days: 1
   portable:
