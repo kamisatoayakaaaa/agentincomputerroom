@@ -7,10 +7,22 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from assemble_portable import extract_component
+from assemble_portable import extract_component, verified_application_bytes
 
 
 class AssemblyTests(unittest.TestCase):
+    def test_checkout_line_endings_restore_exact_tested_bytes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / 'config.json'
+            lf = '{"name":"青竹47"}\n'.encode('utf-8')
+            windows = lf.replace(b'\n', b'\r\n')
+            source.write_bytes(lf)
+            self.assertEqual(verified_application_bytes(source, hashlib.sha256(windows).hexdigest()), windows)
+            source.write_bytes(windows)
+            self.assertEqual(verified_application_bytes(source, hashlib.sha256(lf).hexdigest()), lf)
+            with self.assertRaises(ValueError):
+                verified_application_bytes(source, hashlib.sha256(b'{"different":true}\n').hexdigest())
+
     def test_hash_and_archive_paths_are_checked(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

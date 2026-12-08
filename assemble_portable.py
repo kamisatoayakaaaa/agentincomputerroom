@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Assemble a clean portable folder from a successful Windows validation artifact."""
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -13,6 +14,22 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "usb_dist"))
 from verify_bundle import safe_relative, sha256_file, verify_libs, verify_runtime, verify_jdk, verify_models, scan_executables
 from package_release import source_files
+
+
+def verified_application_bytes(path, expected):
+    """Preserve the exact Windows-tested bytes despite Git's checkout EOL rules."""
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() == expected:
+        return data
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError("应用文件与验收记录不一致: " + str(path)) from None
+    lf = data.replace(b"\r\n", b"\n")
+    for candidate in (lf, lf.replace(b"\n", b"\r\n")):
+        if hashlib.sha256(candidate).hexdigest() == expected:
+            return candidate
+    raise ValueError("应用文件与验收记录不一致: " + str(path))
 
 
 def extract_component(archive, destination, expected):
@@ -38,10 +55,10 @@ def assemble(validation, jdk_bundle, output, models=None):
     proof = json.loads((validation / "windows-portable.json").read_text(encoding="utf-8"))
     if not proof.get("ok") or not proof.get("application_files"):
         raise ValueError("需要成功且含应用哈希的 Windows 便携验收记录")
+    application = {}
     for name, digest in proof["application_files"].items():
         path = ROOT / "usb_dist" / safe_relative(name)
-        if not path.is_file() or sha256_file(path) != digest:
-            raise ValueError("当前应用与通过 Windows 验收的版本不一致: " + name)
+        application[name] = verified_application_bytes(path, digest)
     jdk_check = verify_jdk(jdk_bundle)
     if not jdk_check.get("ok") or not jdk_check.get("bundled"):
         raise ValueError("便携 JDK 校验失败")
@@ -58,6 +75,8 @@ def assemble(validation, jdk_bundle, output, models=None):
                 target = stage / name[len("usb_dist/"):]
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, target)
+        for name, data in application.items():
+            (stage / safe_relative(name)).write_bytes(data)
         for name in ("download_models.py", "bootstrap_jdk.py", "THIRD_PARTY_NOTICES.md"):
             shutil.copy2(ROOT / name, stage / name)
         (stage / "docs").mkdir(exist_ok=True)
